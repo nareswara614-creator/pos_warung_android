@@ -19,8 +19,8 @@ class SampleWarungSeeder {
     const bundleId = 'PRD_PAKET_HEMAT';
 
     await db.transaction(() async {
-      await db.into(db.products).insertAll(
-        [
+      await db.batch((b) {
+  b.insertAll(db.products, [
           ProductsCompanion.insert(
             id: indomieId,
             storeId: storeId,
@@ -72,8 +72,8 @@ class SampleWarungSeeder {
         mode: InsertMode.insertOrIgnore,
       );
 
-      await db.into(db.productUnits).insertAll(
-        [
+      await db.batch((b) {
+  b.insertAll(db.productUnits, [
           ProductUnitsCompanion.insert(
             id: 'UNT_INDOMIE_DUS',
             productId: indomieId,
@@ -93,7 +93,8 @@ class SampleWarungSeeder {
         mode: InsertMode.insertOrIgnore,
       );
 
-      await db.into(db.productBundles).insertAll(
+      await db.batch((b) {
+  b.insertAll(db.productBundles, [
         [
           ProductBundlesCompanion.insert(
             id: 'BND_1_MIE',
@@ -111,8 +112,8 @@ class SampleWarungSeeder {
         mode: InsertMode.insertOrIgnore,
       );
 
-      await db.into(db.customers).insertAll(
-        [
+      await db.batch((b) {
+  b.insertAll(db.customers, [
           CustomersCompanion.insert(
             id: 'CUST_01',
             storeId: storeId,
