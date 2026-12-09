@@ -13,4 +13,8 @@ class ThermalPrinterService {
   Future<void> printText(String text) async {
     // Kirim data ke printer thermal Bluetooth / ESC-POS
   }
+
+  void dispose() {
+    isConnected = false;
+  }
 }
