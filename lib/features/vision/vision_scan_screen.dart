@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import '../../db/app_database.dart';
 import 'ai_vision_service.dart';
 
 class VisionScanScreen extends StatelessWidget {
-  final AiVisionService visionService;
+  final AppDatabase? db;
+  final AiVisionService? visionService;
 
-  const VisionScanScreen({super.key, required this.visionService});
+  const VisionScanScreen({
+    super.key,
+    this.db,
+    this.visionService,
+  });
 
   @override
   Widget build(BuildContext context) {
