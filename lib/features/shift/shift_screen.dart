@@ -96,7 +96,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
     });
 
     final created = await (widget.db.select(widget.db.shifts)
-          ..where((s) => s.id.equals(shiftId)))
+          ..where((s) => s.id.equals(int.tryParse(shiftId) ?? 0))
         .getSingle();
     widget.onShiftChanged(created);
     setState(() {});
