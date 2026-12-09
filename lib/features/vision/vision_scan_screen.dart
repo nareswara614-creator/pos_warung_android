@@ -5,11 +5,13 @@ import 'ai_vision_service.dart';
 class VisionScanScreen extends StatelessWidget {
   final AppDatabase? db;
   final AiVisionService? visionService;
+  final String? storeId;
 
   const VisionScanScreen({
     super.key,
     this.db,
     this.visionService,
+    this.storeId,
   });
 
   @override
