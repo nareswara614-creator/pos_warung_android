@@ -7,7 +7,8 @@ class PosScreen extends StatelessWidget {
   final ThermalPrinterService printerService;
   final UserRole viewerRole;
   final Shift? activeShift;
-  final int? storeId;
+  final String? storeId;
+  final String? storeName;
 
   const PosScreen({
     super.key,
@@ -16,6 +17,7 @@ class PosScreen extends StatelessWidget {
     required this.viewerRole,
     this.activeShift,
     this.storeId,
+    this.storeName,
   });
 
   @override
