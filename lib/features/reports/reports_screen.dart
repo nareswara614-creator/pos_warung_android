@@ -4,13 +4,15 @@ import '../../db/app_database.dart';
 class ReportsScreen extends StatelessWidget {
   final AppDatabase db;
   final UserRole viewerRole;
-  final int? storeId;
+  final String? storeId;
+  final String? storeName;
 
   const ReportsScreen({
     super.key,
     required this.db,
     required this.viewerRole,
     this.storeId,
+    this.storeName,
   });
 
   @override
