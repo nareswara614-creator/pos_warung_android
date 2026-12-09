@@ -58,7 +58,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
     }
     final actual = int.tryParse(_actualCashCtrl.text.trim()) ?? 0;
     setState(() {
-      _previewVariance = actual - active.expectedCash;
+      _previewVariance = (actual - active.expectedCash).round();
     });
   }
 
