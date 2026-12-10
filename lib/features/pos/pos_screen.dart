@@ -183,8 +183,16 @@ class _PosScreenState extends State<PosScreen> {
                   FilledButton(
                     onPressed: () async {
                       if (paid < _totalAmount) return;
-                      await _saveTransaction(paid: paid, change: change);
-                      if (ctx.mounted) Navigator.pop(ctx);
+                      try {
+                        await _saveTransaction(paid: paid, change: change);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      } catch (error) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Transaksi gagal disimpan: $error')),
+                          );
+                        }
+                      }
                     },
                     child: const Text('Simpan Transaksi'),
                   ),
@@ -225,7 +233,13 @@ class _PosScreenState extends State<PosScreen> {
               ),
             );
 
-        final nextStock = (item.product.stock - item.qty).clamp(0, 999999);
+        final currentProduct = await (widget.db.select(widget.db.products)
+              ..where((p) => p.id.equals(item.product.id)))
+            .getSingleOrNull();
+        if (currentProduct == null || currentProduct.stock < item.qty) {
+          throw StateError('Stok ${item.product.name} tidak mencukupi. Muat ulang barang.');
+        }
+        final nextStock = currentProduct.stock - item.qty;
         await (widget.db.update(widget.db.products)
               ..where((p) => p.id.equals(item.product.id)))
             .write(ProductsCompanion(stock: Value(nextStock)));
