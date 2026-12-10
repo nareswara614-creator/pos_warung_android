@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'db/app_database.dart';
 import 'db/sample_warung_seeder.dart';
+import 'features/dashboard/dashboard_screen.dart';
 import 'features/inventory/inventory_screen.dart';
 import 'features/pos/pos_screen.dart';
 import 'features/reports/reports_screen.dart';
@@ -56,6 +57,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final screens = <Widget>[
+      DashboardScreen(db: widget.db, storeId: _activeStoreId),
       PosScreen(
         db: widget.db,
         storeId: _activeStoreId,
@@ -85,6 +87,7 @@ class _HomeShellState extends State<HomeShell> {
         selectedIndex: _selectedIndex,
         onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
         destinations: const [
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
           NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
           NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Barang'),
           NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
