@@ -36,12 +36,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final now = DateTime.now();
       final start = DateTime(now.year, now.month, now.day);
       final end = start.add(const Duration(days: 1));
-      final today = await (widget.db.select(widget.db.transactions)
-            ..where((t) => t.storeId.equals(widget.storeId) &
-                t.createdAt.isBiggerOrEqualValue(start) &
-                t.createdAt.isSmallerThanValue(end))
-            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+      final allTransactions = await (widget.db.select(widget.db.transactions)
+            ..where((t) => t.storeId.equals(widget.storeId)))
           .get();
+      final today = allTransactions
+          .where((t) => !t.createdAt.isBefore(start) && t.createdAt.isBefore(end))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       final products = await (widget.db.select(widget.db.products)
             ..where((p) => p.storeId.equals(widget.storeId))
             ..orderBy([(p) => OrderingTerm.asc(p.stock)]))
