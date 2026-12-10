@@ -1,29 +1,20 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../db/app_database.dart';
-
-class StoreOption {
-  final String id;
-  final String name;
-  const StoreOption({required this.id, required this.name});
-}
+import '../vision/ai_vision_service.dart';
+import '../vision/vision_scan_screen.dart';
 
 class InventoryScreen extends StatefulWidget {
   final AppDatabase db;
-  final List<StoreOption> stores;
-  final String activeStoreId;
-  final UserRole viewerRole;
-  final ValueChanged<String> onStoreChanged;
-  final ValueChanged<UserRole> onRoleChanged;
+  final String storeId;
+  final AiVisionService? visionService;
 
   const InventoryScreen({
     super.key,
     required this.db,
-    required this.stores,
-    required this.activeStoreId,
-    required this.viewerRole,
-    required this.onStoreChanged,
-    required this.onRoleChanged,
+    required this.storeId,
+    this.visionService,
   });
 
   @override
@@ -31,154 +22,140 @@ class InventoryScreen extends StatefulWidget {
 }
 
 class _InventoryScreenState extends State<InventoryScreen> {
-  final _rupiah = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
+  final _rupiah = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+  List<Product> _items = [];
 
-  Future<void> _showAddProductDialog() async {
-    final nameCtrl = TextEditingController();
-    final skuCtrl = TextEditingController();
-    final stockCtrl = TextEditingController(text: '24');
-    final sellPriceCtrl = TextEditingController(text: '3500');
-    final hppCtrl = TextEditingController(text: '2800');
-    final packUnitCtrl = TextEditingController(text: 'Dus');
-    final packMultCtrl = TextEditingController(text: '24');
-    final packPriceCtrl = TextEditingController(text: '78000');
-    bool isBundle = false;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-    await showDialog<void>(
+  Future<void> _load() async {
+    final rows = await (widget.db.select(widget.db.products)
+          ..where((p) => p.storeId.equals(widget.storeId))
+          ..orderBy([(p) => OrderingTerm.asc(p.name)]))
+        .get();
+    if (mounted) setState(() => _items = rows);
+  }
+
+  Future<void> _openForm({Product? existing}) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
+    final priceCtrl = TextEditingController(text: (existing?.sellPrice ?? 0).toString());
+    final stockCtrl = TextEditingController(text: (existing?.stock ?? 0).toString());
+    String? photoPath = existing?.photoPath;
+
+    await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Tambah Produk & Multi-Satuan'),
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(existing == null ? 'Tambah Barang' : 'Edit Barang'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nama Produk'),
+                  decoration: const InputDecoration(labelText: 'Nama Barang'),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: barcodeCtrl,
+                        decoration: const InputDecoration(labelText: 'Barcode'),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.qr_code_scanner),
+                      onPressed: () async {
+                        final res = await Navigator.of(ctx).push<ScanResult>(
+                          MaterialPageRoute(
+                            builder: (_) => const VisionScanScreen(allowPhotoCapture: false),
+                          ),
+                        );
+                        if (res?.barcode != null) {
+                          setDialogState(() => barcodeCtrl.text = res!.barcode!);
+                        }
+                      },
+                    ),
+                  ],
                 ),
                 TextField(
-                  controller: skuCtrl,
-                  decoration: const InputDecoration(labelText: 'SKU / Kode'),
+                  controller: priceCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Harga Jual (Rp)'),
                 ),
                 TextField(
                   controller: stockCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Stok Awal (Satuan Dasar / Pcs)',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Stok'),
                 ),
-                TextField(
-                  controller: sellPriceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Harga Jual Satuan Dasar (Rp)',
-                  ),
-                ),
-                if (widget.viewerRole == UserRole.owner)
-                  TextField(
-                    controller: hppCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'HPP / Modal per Satuan Dasar (Rp)',
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.camera_alt),
+                      label: Text(photoPath == null ? 'Foto AI' : 'Ganti Foto'),
+                      onPressed: () async {
+                        final res = await Navigator.of(ctx).push<ScanResult>(
+                          MaterialPageRoute(
+                            builder: (_) => const VisionScanScreen(allowPhotoCapture: true),
+                          ),
+                        );
+                        if (res?.photoPath != null) {
+                          setDialogState(() => photoPath = res!.photoPath);
+                        }
+                      },
                     ),
-                  ),
-                const Divider(height: 20),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Konversi Multi-Satuan (Opsional)',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                TextField(
-                  controller: packUnitCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama Satuan Besar (misal: Dus / Renceng)',
-                  ),
-                ),
-                TextField(
-                  controller: packMultCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Isi ke Satuan Dasar (misal: 24)',
-                  ),
-                ),
-                TextField(
-                  controller: packPriceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Harga Jual Satuan Besar (Rp)',
-                  ),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Tandai sebagai Paket Bundling'),
-                  value: isBundle,
-                  onChanged: (v) => setLocal(() => isBundle = v ?? false),
+                    const SizedBox(width: 8),
+                    if (photoPath != null)
+                      const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                  ],
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
             FilledButton(
               onPressed: () async {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
+                final price = int.tryParse(priceCtrl.text) ?? 0;
+                final stock = int.tryParse(stockCtrl.text) ?? 0;
+                final code = barcodeCtrl.text.trim().isEmpty ? null : barcodeCtrl.text.trim();
 
-                final now = DateTime.now();
-                final prodId = 'PRD-${now.microsecondsSinceEpoch}';
-                final baseStock = int.tryParse(stockCtrl.text.trim()) ?? 0;
-                final sellPrice = int.tryParse(sellPriceCtrl.text.trim()) ?? 0;
-                final hpp = widget.viewerRole == UserRole.owner
-                    ? (int.tryParse(hppCtrl.text.trim()) ?? 0)
-                    : 0;
-
-                await widget.db.transaction(() async {
+                if (existing == null) {
                   await widget.db.into(widget.db.products).insert(
                         ProductsCompanion.insert(
-                          id: prodId,
-                          storeId: widget.activeStoreId,
-                          sku: skuCtrl.text.trim().isEmpty
-                              ? 'SKU-${now.millisecondsSinceEpoch.toString().substring(7)}'
-                              : skuCtrl.text.trim(),
+                          storeId: Value(widget.storeId),
                           name: name,
-                          baseStock: Value(baseStock),
-                          hppPerBaseUnit: hpp,
-                          sellPricePerBaseUnit: sellPrice,
-                          isBundle: Value(isBundle),
-                          updatedAt: now,
+                          barcode: Value(code),
+                          photoPath: Value(photoPath),
+                          sellPrice: Value(price),
+                          stock: Value(stock),
                         ),
                       );
-
-                  final mult = int.tryParse(packMultCtrl.text.trim()) ?? 0;
-                  final packPrice = int.tryParse(packPriceCtrl.text.trim()) ?? 0;
-                  final packName = packUnitCtrl.text.trim();
-                  if (packName.isNotEmpty && mult > 1 && packPrice > 0) {
-                    await widget.db.into(widget.db.productUnits).insert(
-                          ProductUnitsCompanion.insert(
-                            id: 'UNT-${now.microsecondsSinceEpoch}',
-                            productId: prodId,
-                            unitName: packName,
-                            multiplierToBase: mult,
-                            sellPrice: packPrice,
-                          ),
-                        );
-                  }
-                });
-
+                } else {
+                  await (widget.db.update(widget.db.products)
+                        ..where((p) => p.id.equals(existing.id)))
+                      .write(
+                    ProductsCompanion(
+                      name: Value(name),
+                      barcode: Value(code),
+                      photoPath: Value(photoPath),
+                      sellPrice: Value(price),
+                      stock: Value(stock),
+                      updatedAt: Value(DateTime.now()),
+                    ),
+                  );
+                }
                 if (ctx.mounted) Navigator.pop(ctx);
-                setState(() {});
+                await _load();
               },
-              child: const Text('Simpan Produk'),
+              child: const Text('Simpan'),
             ),
           ],
         ),
@@ -188,111 +165,38 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isOwner = widget.viewerRole == UserRole.owner;
-    final catalogQuery = widget.db.select(widget.db.products)
-      ..where((p) => p.storeId.equals(widget.activeStoreId))
-      ..orderBy([(p) => OrderingTerm.asc(p.name)]);
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Pengaturan Cabang & Peran Akses',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: widget.activeStoreId,
-                  decoration: const InputDecoration(
-                    labelText: 'Pilih Cabang Toko',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: widget.stores
-                      .map((s) => DropdownMenuItem(
-                            value: s.id,
-                            child: Text('${s.name} (${s.id})'),
-                          ))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) widget.onStoreChanged(v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                SegmentedButton<UserRole>(
-                  segments: const [
-                    ButtonSegment(
-                      value: UserRole.cashier,
-                      label: Text('Kasir (HPP Tersembunyi)'),
-                      icon: Icon(Icons.point_of_sale),
-                    ),
-                    ButtonSegment(
-                      value: UserRole.owner,
-                      label: Text('Owner (Akses Penuh)'),
-                      icon: Icon(Icons.admin_panel_settings),
-                    ),
-                  ],
-                  selected: {widget.viewerRole},
-                  onSelectionChanged: (set) => widget.onRoleChanged(set.first),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Katalog & Stok Cabang',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            FilledButton.icon(
-              icon: const Icon(Icons.add),
-              label: const Text('Produk'),
-              onPressed: _showAddProductDialog,
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        FutureBuilder<List<Product>>(
-          future: catalogQuery.get(),
-          builder: (context, snapshot) {
-            final products = snapshot.data ?? [];
-            if (products.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Text('Belum ada produk di cabang ini. Tekan "+ Produk".'),
-              );
-            }
-            return Column(
-              children: products.map((p) {
-                return Card(
-                  child: ListTile(
-                    title: Text(
-                      '${p.name}${p.isBundle ? ' [BUNDLING]' : ''}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(
-                      'SKU: ${p.sku} • Stok Dasar: ${p.baseStock}'
-                      '${isOwner ? ' • HPP: ${_rupiah.format(p.hppPerBaseUnit)}' : ''}',
-                    ),
-                    trailing: Text(
-                      _rupiah.format(p.sellPricePerBaseUnit),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                );
-              }).toList(),
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView.separated(
+          itemCount: _items.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, idx) {
+            final p = _items[idx];
+            final hasPhoto = p.photoPath != null && File(p.photoPath!).existsSync();
+            return ListTile(
+              leading: hasPhoto
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Image.file(File(p.photoPath!), width: 44, height: 44, fit: BoxFit.cover),
+                    )
+                  : const Icon(Icons.inventory_2_outlined),
+              title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('Stok: ${p.stock}${p.barcode != null ? ' • ${p.barcode}' : ''}'),
+              trailing: Text(
+                _rupiah.format(p.sellPrice),
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal),
+              ),
+              onTap: () => _openForm(existing: p),
             );
           },
         ),
-      ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openForm(),
+        icon: const Icon(Icons.add),
+        label: const Text('Barang'),
+      ),
     );
   }
 }
