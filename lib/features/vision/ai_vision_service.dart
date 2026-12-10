@@ -12,36 +12,42 @@ class AiVisionService {
   Future<Product?> matchProductByPhoto(String photoPath, {String storeId = 'store_01'}) async {
     if (db == null || photoPath.isEmpty) return null;
 
-    final queryBytes = await File(photoPath).readAsBytes();
-    final queryImg = img.decodeImage(queryBytes);
-    if (queryImg == null) return null;
+    try {
+      final queryFile = File(photoPath);
+      if (!await queryFile.exists()) return null;
+      final queryImg = img.decodeImage(await queryFile.readAsBytes());
+      if (queryImg == null) return null;
 
-    final queryHist = _computeColorHistogram(queryImg);
-    final candidates = await (db!.select(db!.products)
-          ..where((p) => p.storeId.equals(storeId) & p.photoPath.isNotNull()))
-        .get();
+      final queryHist = _computeColorHistogram(queryImg);
+      final candidates = await (db!.select(db!.products)
+            ..where((p) => p.storeId.equals(storeId) & p.photoPath.isNotNull()))
+          .get();
 
-    Product? bestProduct;
-    double bestScore = 0.0;
+      Product? bestProduct;
+      double bestScore = 0.0;
 
-    for (final item in candidates) {
-      final path = item.photoPath;
-      if (path == null || path.isEmpty) continue;
-      final candidateFile = File(path);
-      if (!await candidateFile.exists()) continue;
+      for (final item in candidates) {
+        final path = item.photoPath;
+        if (path == null || path.isEmpty) continue;
+        final candidateFile = File(path);
+        if (!await candidateFile.exists()) continue;
 
-      final candImg = img.decodeImage(await candidateFile.readAsBytes());
-      if (candImg == null) continue;
+        final candImg = img.decodeImage(await candidateFile.readAsBytes());
+        if (candImg == null) continue;
 
-      final candHist = _computeColorHistogram(candImg);
-      final score = _histogramSimilarity(queryHist, candHist);
-      if (score > bestScore) {
-        bestScore = score;
-        bestProduct = item;
+        final candHist = _computeColorHistogram(candImg);
+        final score = _histogramSimilarity(queryHist, candHist);
+        if (score > bestScore) {
+          bestScore = score;
+          bestProduct = item;
+        }
       }
-    }
 
-    return bestScore >= 0.72 ? bestProduct : null;
+      return bestScore >= 0.72 ? bestProduct : null;
+    } catch (_) {
+      // Foto rusak/tidak dapat dibaca tidak boleh membuat layar kasir crash.
+      return null;
+    }
   }
 
   List<double> _computeColorHistogram(img.Image image) {
@@ -72,6 +78,6 @@ class AiVisionService {
     for (var i = 0; i < a.length; i++) {
       sum += a[i] < b[i] ? a[i] : b[i];
     }
-    return sum.clamp(0.0, 1.0);
+    return sum.clamp(0.0, 1.0).toDouble();
   }
 }

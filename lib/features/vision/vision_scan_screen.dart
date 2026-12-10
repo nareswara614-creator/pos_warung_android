@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../../db/app_database.dart';
 import 'ai_vision_service.dart';
 
@@ -67,13 +71,38 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   }
 
   Future<void> _capturePhoto() async {
-    final photo = await _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 75,
-      maxWidth: 800,
-    );
-    if (photo != null && mounted) {
-      _finishWith(ScanResult(photoPath: photo.path));
+    // Hentikan stream scanner sebelum membuka kamera dari image_picker.
+    await _controller.stop();
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 75,
+        maxWidth: 800,
+      );
+      if (!mounted) return;
+      if (photo == null) {
+        await _controller.start();
+        return;
+      }
+
+      // Simpan salinan permanen; path cache milik image_picker dapat dibersihkan OS.
+      final appDir = await getApplicationDocumentsDirectory();
+      final photoDir = Directory(p.join(appDir.path, 'product_photos'));
+      await photoDir.create(recursive: true);
+      final extension = p.extension(photo.path).isEmpty ? '.jpg' : p.extension(photo.path);
+      final savedPath = p.join(
+        photoDir.path,
+        'product_${DateTime.now().microsecondsSinceEpoch}$extension',
+      );
+      await File(photo.path).copy(savedPath);
+      if (mounted) _finishWith(ScanResult(photoPath: savedPath));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mengambil foto: $error')),
+        );
+        await _controller.start();
+      }
     }
   }
 
