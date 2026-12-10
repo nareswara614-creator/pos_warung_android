@@ -1,42 +1,40 @@
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    namespace = "com.warung.pos_warung_android"
+    compileSdk = 35
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-}
 
-rootProject.buildDir = "../build"
-subprojects {
-    project.buildDir = "${rootProject.buildDir}/${project.name}"
-}
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 
-subprojects { subproject ->
-    subproject.afterEvaluate {
-        if (subproject.hasProperty("android")) {
-            def androidExt = subproject.extensions.findByName("android")
-            if (androidExt != null) {
-                androidExt.compileSdkVersion = 35
-                if (androidExt.namespace == null || androidExt.namespace.isEmpty()) {
-                    def manifestFile = subproject.file("src/main/AndroidManifest.xml")
-                    def pkgName = null
-                    if (manifestFile.exists()) {
-                        def xml = new XmlSlurper(false, false).parse(manifestFile)
-                        pkgName = xml.@package.text()
-                    }
-                    if (pkgName == null || pkgName.isEmpty()) {
-                        pkgName = "com.example." + subproject.name.replaceAll("[^a-zA-Z0-9_]", "_")
-                    }
-                    androidExt.namespace = pkgName
-                }
-            }
+    defaultConfig {
+        applicationId = "com.warung.pos_warung_android"
+        minSdk = 21
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
         }
     }
 }
 
-subprojects {
-    project.evaluationDependsOn(":app")
-}
-
-tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+flutter {
+    source = "../.."
 }
