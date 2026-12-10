@@ -39,6 +39,58 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (mounted) setState(() => _items = rows);
   }
 
+  Future<void> _deleteProduct(Product product) async {
+    final linkedItems = await (widget.db.select(widget.db.transactionItems)
+          ..where((item) => item.productId.equals(product.id)))
+        .get();
+
+    if (!mounted) return;
+    if (linkedItems.isNotEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Barang tidak dapat dihapus'),
+          content: Text(
+            '${product.name} sudah tercatat dalam riwayat transaksi. '
+            'Barang tidak dihapus agar riwayat penjualan tetap aman.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus barang?'),
+        content: Text('Barang "${product.name}" akan dihapus permanen. Lanjutkan?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    await (widget.db.delete(widget.db.products)
+          ..where((p) => p.id.equals(product.id)))
+        .go();
+    await _load();
+  }
+
   Future<void> _openForm({Product? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
@@ -183,9 +235,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   : const Icon(Icons.inventory_2_outlined),
               title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('Stok: ${p.stock}${p.barcode != null ? ' • ${p.barcode}' : ''}'),
-              trailing: Text(
-                _rupiah.format(p.sellPrice),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _rupiah.format(p.sellPrice),
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus barang',
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    onPressed: () => _deleteProduct(p),
+                  ),
+                ],
               ),
               onTap: () => _openForm(existing: p),
             );
