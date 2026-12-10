@@ -21,6 +21,19 @@ jobs:
           flutter-version: '3.27.4'
           channel: 'stable'
 
+      # The source archive omitted the Gradle wrapper and standard Android resources.
+      # Generate a matching Flutter scaffold, then copy only the missing support files.
+      - name: Complete Android project scaffold
+        shell: bash
+        run: |
+          flutter create --platforms=android --project-name pos_warung_android --org com.warung "$RUNNER_TEMP/pos_warung_scaffold"
+          mkdir -p android/gradle/wrapper android/app/src/main/res
+          cp "$RUNNER_TEMP/pos_warung_scaffold/android/gradlew" android/gradlew
+          cp "$RUNNER_TEMP/pos_warung_scaffold/android/gradlew.bat" android/gradlew.bat
+          cp "$RUNNER_TEMP/pos_warung_scaffold/android/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar
+          cp -R "$RUNNER_TEMP/pos_warung_scaffold/android/app/src/main/res/." android/app/src/main/res/
+          chmod +x android/gradlew
+
       - name: Get dependencies & generate Drift code
         run: |
           flutter pub get
