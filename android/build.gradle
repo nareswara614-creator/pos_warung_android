@@ -14,17 +14,20 @@ subprojects { subproject ->
     subproject.afterEvaluate {
         if (subproject.hasProperty("android")) {
             def androidExt = subproject.extensions.findByName("android")
-            if (androidExt != null && (androidExt.namespace == null || androidExt.namespace.isEmpty())) {
-                def manifestFile = subproject.file("src/main/AndroidManifest.xml")
-                def pkgName = null
-                if (manifestFile.exists()) {
-                    def xml = new XmlSlurper(false, false).parse(manifestFile)
-                    pkgName = xml.@package.text()
+            if (androidExt != null) {
+                androidExt.compileSdkVersion = 35
+                if (androidExt.namespace == null || androidExt.namespace.isEmpty()) {
+                    def manifestFile = subproject.file("src/main/AndroidManifest.xml")
+                    def pkgName = null
+                    if (manifestFile.exists()) {
+                        def xml = new XmlSlurper(false, false).parse(manifestFile)
+                        pkgName = xml.@package.text()
+                    }
+                    if (pkgName == null || pkgName.isEmpty()) {
+                        pkgName = "com.example." + subproject.name.replaceAll("[^a-zA-Z0-9_]", "_")
+                    }
+                    androidExt.namespace = pkgName
                 }
-                if (pkgName == null || pkgName.isEmpty()) {
-                    pkgName = "com.example." + subproject.name.replaceAll("[^a-zA-Z0-9_]", "_")
-                }
-                androidExt.namespace = pkgName
             }
         }
     }
