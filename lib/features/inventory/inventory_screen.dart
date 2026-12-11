@@ -91,6 +91,153 @@ class _InventoryScreenState extends State<InventoryScreen> {
     await _load();
   }
 
+  Future<void> _adjustStock(Product product) async {
+    final quantityCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    String direction = 'Tambah';
+    String reason = 'Barang masuk';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text('Penyesuaian stok • ${product.name}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: direction,
+                  decoration: const InputDecoration(labelText: 'Arah perubahan'),
+                  items: const [
+                    DropdownMenuItem(value: 'Tambah', child: Text('Tambah stok')),
+                    DropdownMenuItem(value: 'Kurangi', child: Text('Kurangi stok')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => direction = value);
+                  },
+                ),
+                DropdownButtonFormField<String>(
+                  value: reason,
+                  decoration: const InputDecoration(labelText: 'Alasan'),
+                  items: const [
+                    DropdownMenuItem(value: 'Barang masuk', child: Text('Barang masuk')),
+                    DropdownMenuItem(value: 'Barang rusak/hilang', child: Text('Barang rusak/hilang')),
+                    DropdownMenuItem(value: 'Koreksi stok', child: Text('Koreksi stok')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => reason = value);
+                  },
+                ),
+                TextField(
+                  controller: quantityCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Jumlah unit'),
+                ),
+                TextField(
+                  controller: noteCtrl,
+                  decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
+                ),
+                const SizedBox(height: 8),
+                Text('Stok saat ini: ${product.stock}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
+          ],
+        ),
+      ),
+    );
+
+    final quantity = int.tryParse(quantityCtrl.text) ?? 0;
+    final note = noteCtrl.text.trim();
+    quantityCtrl.dispose();
+    noteCtrl.dispose();
+    if (confirmed != true) return;
+    if (quantity <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jumlah harus lebih dari nol.')),
+      );
+      return;
+    }
+
+    final delta = direction == 'Tambah' ? quantity : -quantity;
+    try {
+      await widget.db.transaction(() async {
+        final current = await (widget.db.select(widget.db.products)
+              ..where((p) => p.id.equals(product.id)))
+            .getSingleOrNull();
+        if (current == null) throw StateError('Barang tidak ditemukan.');
+        final nextStock = current.stock + delta;
+        if (nextStock < 0) throw StateError('Stok tidak boleh menjadi minus.');
+        await (widget.db.update(widget.db.products)
+              ..where((p) => p.id.equals(product.id)))
+            .write(ProductsCompanion(
+          stock: Value(nextStock),
+          updatedAt: Value(DateTime.now()),
+        ));
+        await widget.db.into(widget.db.stockMovements).insert(
+          StockMovementsCompanion.insert(
+            storeId: Value(widget.storeId),
+            productId: product.id,
+            quantityChange: delta,
+            reason: reason,
+            note: Value(note.isEmpty ? null : note),
+          ),
+        );
+      });
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Stok ${product.name} diperbarui.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Penyesuaian stok gagal: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showStockHistory(Product product) async {
+    final rows = await (widget.db.select(widget.db.stockMovements)
+          ..where((m) => m.productId.equals(product.id))
+          ..orderBy([(m) => OrderingTerm.desc(m.createdAt)])
+          ..limit(20))
+        .get();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Riwayat stok • ${product.name}'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: rows.isEmpty
+              ? const Text('Belum ada riwayat penyesuaian stok.')
+              : ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final movement = rows[index];
+                    final amount = movement.quantityChange;
+                    return ListTile(
+                      dense: true,
+                      title: Text('${amount > 0 ? '+' : ''}$amount unit • ${movement.reason}'),
+                      subtitle: Text('${DateFormat('dd/MM/yy HH:mm').format(movement.createdAt)}${movement.note == null ? '' : ' • ${movement.note}'}'),
+                    );
+                  },
+                ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup'))],
+      ),
+    );
+  }
+
   Future<void> _openForm({Product? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
@@ -253,6 +400,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal),
                   ),
                   IconButton(
+                    tooltip: 'Penyesuaian stok',
+                    icon: const Icon(Icons.tune),
+                    onPressed: () => _adjustStock(p),
+                  ),
+                  IconButton(
                     tooltip: 'Hapus barang',
                     icon: const Icon(Icons.delete_outline, color: Colors.red),
                     onPressed: () => _deleteProduct(p),
@@ -260,6 +412,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 ],
               ),
               onTap: () => _openForm(existing: p),
+              onLongPress: () => _showStockHistory(p),
             );
           },
         ),
