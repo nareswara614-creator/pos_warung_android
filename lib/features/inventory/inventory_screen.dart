@@ -91,6 +91,149 @@ class _InventoryScreenState extends State<InventoryScreen> {
     await _load();
   }
 
+  Future<void> _adjustStock(Product product) async {
+    final qtyCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    String direction = 'in';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text('Penyesuaian Stok • ${product.name}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: direction,
+                decoration: const InputDecoration(labelText: 'Jenis perubahan'),
+                items: const [
+                  DropdownMenuItem(value: 'in', child: Text('Stok masuk')),
+                  DropdownMenuItem(value: 'out', child: Text('Stok keluar')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setDialogState(() => direction = value);
+                },
+              ),
+              TextField(
+                controller: qtyCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Jumlah barang'),
+              ),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(labelText: 'Alasan (wajib)'),
+              ),
+              const SizedBox(height: 8),
+              Text('Stok saat ini: ${product.stock}'),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(
+              onPressed: () {
+                final qty = int.tryParse(qtyCtrl.text) ?? 0;
+                if (qty <= 0 || reasonCtrl.text.trim().isEmpty) return;
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+    final qty = int.tryParse(qtyCtrl.text) ?? 0;
+    final reason = reasonCtrl.text.trim();
+    try {
+      await widget.db.transaction(() async {
+        final current = await (widget.db.select(widget.db.products)
+              ..where((p) => p.id.equals(product.id)))
+            .getSingleOrNull();
+        if (current == null) throw StateError('Barang tidak ditemukan.');
+
+        final delta = direction == 'in' ? qty : -qty;
+        final nextStock = current.stock + delta;
+        if (nextStock < 0) {
+          throw StateError('Stok tidak cukup. Stok tersedia: ${current.stock}.');
+        }
+
+        await (widget.db.update(widget.db.products)
+              ..where((p) => p.id.equals(product.id)))
+            .write(ProductsCompanion(
+          stock: Value(nextStock),
+          updatedAt: Value(DateTime.now()),
+        ));
+
+        await widget.db.into(widget.db.stockMovements).insert(
+          StockMovementsCompanion.insert(
+            storeId: Value(widget.storeId),
+            productId: current.id,
+            productName: current.name,
+            qtyDelta: delta,
+            stockBefore: current.stock,
+            stockAfter: nextStock,
+            reason: reason,
+          ),
+        );
+      });
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Stok berhasil diperbarui.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Penyesuaian stok gagal: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showStockHistory(Product product) async {
+    final movements = await (widget.db.select(widget.db.stockMovements)
+          ..where((m) => m.productId.equals(product.id))
+          ..orderBy([(m) => OrderingTerm.desc(m.createdAt)])
+          ..limit(50))
+        .get();
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Riwayat Stok • ${product.name}'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 320,
+          child: movements.isEmpty
+              ? const Center(child: Text('Belum ada riwayat penyesuaian stok.'))
+              : ListView.builder(
+                  itemCount: movements.length,
+                  itemBuilder: (ctx, index) {
+                    final movement = movements[index];
+                    final incoming = movement.qtyDelta > 0;
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(
+                        incoming ? Icons.add_circle_outline : Icons.remove_circle_outline,
+                        color: incoming ? Colors.green : Colors.orange,
+                      ),
+                      title: Text('${incoming ? '+' : ''}${movement.qtyDelta} • Stok ${movement.stockAfter}'),
+                      subtitle: Text('${movement.reason}\n${DateFormat('dd/MM/yy HH:mm').format(movement.createdAt)}'),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openForm({Product? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
@@ -252,9 +395,20 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal),
                   ),
                   IconButton(
-                    tooltip: 'Hapus barang',
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: () => _deleteProduct(p),
+                    tooltip: 'Penyesuaian stok',
+                    icon: const Icon(Icons.tune),
+                    onPressed: () => _adjustStock(p),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Menu barang',
+                    onSelected: (value) {
+                      if (value == 'history') _showStockHistory(p);
+                      if (value == 'delete') _deleteProduct(p);
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'history', child: Text('Riwayat stok')),
+                      PopupMenuItem(value: 'delete', child: Text('Hapus barang')),
+                    ],
                   ),
                 ],
               ),
