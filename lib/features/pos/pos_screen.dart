@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../db/app_database.dart';
@@ -79,13 +80,15 @@ class _PosScreenState extends State<PosScreen> {
     });
   }
 
-  Future<void> _openScanner() async {
+  Future<void> _openScanner(VisionScanMode mode) async {
     final result = await Navigator.of(context).push<ScanResult>(
       MaterialPageRoute(
         builder: (_) => VisionScanScreen(
           db: widget.db,
           visionService: widget.visionService,
           storeId: widget.storeId,
+          mode: mode,
+          allowPhotoCapture: mode != VisionScanMode.barcode,
         ),
       ),
     );
@@ -111,18 +114,25 @@ class _PosScreenState extends State<PosScreen> {
     }
 
     if (result.photoPath != null && result.photoPath!.isNotEmpty) {
-      final service = widget.visionService ?? AiVisionService(db: widget.db);
-      final matched = await service.matchProductByPhoto(result.photoPath!, storeId: widget.storeId);
-      if (!mounted) return;
-      if (matched != null) {
-        _addToCart(matched);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('AI mengenali: ${matched.name}')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Barang belum cocok dengan foto tersimpan di menu Barang.')),
-        );
+      final photoFile = File(result.photoPath!);
+      try {
+        final service = widget.visionService ?? AiVisionService(db: widget.db);
+        final matched = await service.matchProductByPhoto(result.photoPath!, storeId: widget.storeId);
+        if (!mounted) return;
+        if (matched != null) {
+          _addToCart(matched);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('AI mengenali: ${matched.name}')),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Barang belum cocok dengan foto tersimpan di menu Barang.')),
+          );
+        }
+      } finally {
+        if (mode == VisionScanMode.aiLookup && await photoFile.exists()) {
+          await photoFile.delete();
+        }
       }
     }
   }
@@ -292,10 +302,17 @@ class _PosScreenState extends State<PosScreen> {
                 ),
               ),
               const SizedBox(width: 8),
+              const SizedBox(width: 8),
+              FilledButton.tonalIcon(
+                onPressed: () => _openScanner(VisionScanMode.aiLookup),
+                icon: const Icon(Icons.center_focus_strong),
+                label: const Text('Scan AI'),
+              ),
+              const SizedBox(width: 6),
               FilledButton.icon(
-                onPressed: _openScanner,
-                icon: const Icon(Icons.camera_alt),
-                label: const Text('Scan'),
+                onPressed: () => _openScanner(VisionScanMode.barcode),
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Barcode'),
               ),
             ],
           ),
