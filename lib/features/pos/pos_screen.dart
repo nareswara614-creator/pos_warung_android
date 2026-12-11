@@ -129,12 +129,6 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> _openAiScanner() async {
-    if (_remoteMode) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Scan AI jaringan akan aktif setelah foto katalog tersinkron dari HP utama. Gunakan barcode sementara.')),
-      );
-      return;
-    }
     final result = await Navigator.of(context).push<ScanResult>(
       MaterialPageRoute(
         builder: (_) => const VisionScanScreen(
@@ -150,7 +144,11 @@ class _PosScreenState extends State<PosScreen> {
 
     try {
       final service = widget.visionService ?? AiVisionService(db: widget.db);
-      final matched = await service.matchProductByPhoto(photoPath, storeId: widget.storeId);
+      final matched = await service.matchProductByPhoto(
+        photoPath,
+        storeId: widget.storeId,
+        candidates: _remoteMode ? _products : null,
+      );
       if (!mounted) return;
 
       if (matched != null) {
@@ -423,8 +421,8 @@ class _PosScreenState extends State<PosScreen> {
               const SizedBox(width: 8),
               const SizedBox(width: 4),
               IconButton.filledTonal(
-                tooltip: _remoteMode ? 'Scan AI belum tersedia untuk kasir jaringan' : 'Scan AI barang',
-                onPressed: _remoteMode ? null : _openAiScanner,
+                tooltip: 'Scan AI barang',
+                onPressed: _openAiScanner,
                 icon: const Icon(Icons.auto_awesome),
               ),
               const SizedBox(width: 2),
