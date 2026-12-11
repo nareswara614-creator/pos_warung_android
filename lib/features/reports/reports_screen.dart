@@ -24,6 +24,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _totalSales = 0;
   int _totalCost = 0;
   int _grossProfit = 0;
+  int _transactionCount = 0;
   bool _hasUnknownCost = false;
   List<Transaction> _transactions = [];
 
@@ -77,6 +78,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _totalSales = sales;
         _totalCost = cost;
         _grossProfit = profit;
+        _transactionCount = rows.length;
         _hasUnknownCost = items.any((item) => item.unitCost <= 0);
         _loading = false;
       });
@@ -191,7 +193,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         const Text('Transaksi', style: TextStyle(fontSize: 12)),
                         const SizedBox(height: 6),
                         Text(
-                          '${_transactions.length}',
+                          '$_transactionCount',
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 4),
