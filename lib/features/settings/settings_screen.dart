@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -8,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../db/app_database.dart';
 import 'database_backup_service.dart';
+import 'lan_pos_server.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppDatabase db;
@@ -25,6 +27,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int _photoBytes = 0;
   int _backupBytes = 0;
   int _availableBytes = 0;
+  late final LanPosServer _lanServer;
+  bool _serverRunning = false;
+  bool _serverBusy = false;
+  List<String> _serverAddresses = [];
+  String? _serverToken;
 
   String _size(int bytes) {
     if (bytes < 1024) return '$bytes B';
@@ -121,10 +128,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _startLanServer() async {
+    setState(() => _serverBusy = true);
+    try {
+      final addresses = await _lanServer.start();
+      final token = await _lanServer.ensureToken();
+      if (!mounted) return;
+      setState(() {
+        _serverRunning = true;
+        _serverAddresses = addresses;
+        _serverToken = token;
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Server lokal gagal dinyalakan: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _serverBusy = false);
+    }
+  }
+
+  Future<void> _stopLanServer() async {
+    setState(() => _serverBusy = true);
+    try {
+      await _lanServer.stop();
+      if (mounted) {
+        setState(() {
+          _serverRunning = false;
+          _serverAddresses = [];
+          _serverToken = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _serverBusy = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _lanServer = LanPosServer(widget.db);
     _loadStorage();
+  }
+
+  @override
+  void dispose() {
+    _lanServer.stop();
+    super.dispose();
   }
 
   @override
@@ -174,6 +226,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
           ],
+          const SizedBox(height: 20),
+          const Text('Server Lokal Multi-HP', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.wifi, color: _serverRunning ? Colors.green : Colors.grey),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(_serverRunning ? 'Server aktif' : 'Server tidak aktif', style: const TextStyle(fontWeight: FontWeight.bold))),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text('Nyalakan hanya saat HP kasir lain akan terhubung. Semua HP harus memakai Wi-Fi atau hotspot yang sama.', style: TextStyle(fontSize: 12)),
+                  const SizedBox(height: 10),
+                  if (_serverRunning) ...[
+                    if (_serverAddresses.isEmpty)
+                      const Text('Alamat jaringan belum terdeteksi. Pastikan Wi-Fi/hotspot aktif lalu coba mulai ulang server.')
+                    else
+                      ..._serverAddresses.map((ip) => SelectableText('Alamat server: http://$ip:8765')),
+                    const SizedBox(height: 8),
+                    const Text('Kode akses perangkat kasir:', style: TextStyle(fontWeight: FontWeight.w600)),
+                    SelectableText(_serverToken ?? '', style: const TextStyle(fontSize: 12)),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: _serverToken == null ? null : () => Clipboard.setData(ClipboardData(text: _serverToken!)),
+                        icon: const Icon(Icons.copy),
+                        label: const Text('Salin kode akses'),
+                      ),
+                    ),
+                    const Text('Jangan bagikan kode ini ke orang di luar jaringan warung. Matikan server setelah selesai dipakai.', style: TextStyle(fontSize: 11, color: Colors.deepOrange)),
+                  ],
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: _serverBusy ? null : (_serverRunning ? _stopLanServer : _startLanServer),
+                    icon: Icon(_serverRunning ? Icons.stop_circle_outlined : Icons.play_circle_outline),
+                    label: Text(_serverBusy ? 'Memproses...' : (_serverRunning ? 'Matikan server' : 'Nyalakan server')),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _working ? null : _createAndShareBackup,
