@@ -236,10 +236,12 @@ class _PosScreenState extends State<PosScreen> {
                       setSheetState(() => _savingTransaction = true);
                       try {
                         await _saveTransaction(paid: paid, change: change, discount: discount);
-                        setSheetState(() => _savingTransaction = false);
-                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (ctx.mounted) {
+                          setSheetState(() => _savingTransaction = false);
+                          Navigator.pop(ctx);
+                        }
                       } catch (error) {
-                        setSheetState(() => _savingTransaction = false);
+                        if (ctx.mounted) setSheetState(() => _savingTransaction = false);
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text('Transaksi gagal disimpan: $error')),
