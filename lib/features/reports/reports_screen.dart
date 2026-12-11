@@ -68,8 +68,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
       final sales = activeRows.fold(0, (sum, t) => sum + t.totalAmount);
       final discounts = activeRows.fold(0, (sum, t) => sum + t.discountAmount);
-      final cost = items.fold(0, (sum, item) => sum + item.unitCost * item.qty);
-      final profit = items.fold(
+      final knownCostItems = items.where((item) => item.unitCost > 0).toList();
+      final cost = knownCostItems.fold(0, (sum, item) => sum + item.unitCost * item.qty);
+      final profit = knownCostItems.fold(
             0,
             (sum, item) => sum + (item.unitPrice - item.unitCost) * item.qty,
           ) -
