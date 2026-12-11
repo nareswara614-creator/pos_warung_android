@@ -70,7 +70,7 @@ class _HomeShellState extends State<HomeShell> {
       visionService: _visionService,
     );
     final screens = widget.lanClientMode
-        ? <Widget>[cashierScreen, SettingsScreen(db: widget.db)]
+        ? <Widget>[cashierScreen, SettingsScreen(db: widget.db, lanClientMode: widget.lanClientMode)]
         : <Widget>[
             DashboardScreen(db: widget.db, storeId: _activeStoreId),
             cashierScreen,
