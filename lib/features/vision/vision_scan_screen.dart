@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../db/app_database.dart';
 import 'ai_vision_service.dart';
 
+enum VisionScanMode { combined, barcode, aiLookup, productPhoto }
+
 class ScanResult {
   final String? barcode;
   final String? photoPath;
@@ -20,6 +22,7 @@ class VisionScanScreen extends StatefulWidget {
   final AiVisionService? visionService;
   final String? storeId;
   final bool allowPhotoCapture;
+  final VisionScanMode mode;
 
   const VisionScanScreen({
     super.key,
@@ -27,6 +30,7 @@ class VisionScanScreen extends StatefulWidget {
     this.visionService,
     this.storeId,
     this.allowPhotoCapture = true,
+    this.mode = VisionScanMode.combined,
   });
 
   @override
@@ -60,7 +64,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (_isPopped) return;
+    if (_isPopped || widget.mode == VisionScanMode.aiLookup || widget.mode == VisionScanMode.productPhoto) return;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue?.trim();
       if (raw != null && raw.isNotEmpty) {
@@ -86,13 +90,15 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
       }
 
       // Simpan salinan permanen; path cache milik image_picker dapat dibersihkan OS.
-      final appDir = await getApplicationDocumentsDirectory();
-      final photoDir = Directory(p.join(appDir.path, 'product_photos'));
+      final appDir = widget.mode == VisionScanMode.aiLookup
+          ? await getTemporaryDirectory()
+          : await getApplicationDocumentsDirectory();
+      final photoDir = Directory(p.join(appDir.path, widget.mode == VisionScanMode.aiLookup ? 'pos_ai_temp' : 'product_photos'));
       await photoDir.create(recursive: true);
       final extension = p.extension(photo.path).isEmpty ? '.jpg' : p.extension(photo.path);
       final savedPath = p.join(
         photoDir.path,
-        'product_${DateTime.now().microsecondsSinceEpoch}$extension',
+        '${widget.mode == VisionScanMode.aiLookup ? 'scan' : 'product'}_${DateTime.now().microsecondsSinceEpoch}$extension',
       );
       await File(photo.path).copy(savedPath);
       if (mounted) _finishWith(ScanResult(photoPath: savedPath));
@@ -117,7 +123,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Scan Barcode / AI Kamera'),
+        title: Text(widget.mode == VisionScanMode.barcode ? 'Scan Barcode' : widget.mode == VisionScanMode.aiLookup ? 'Scan AI Barang' : widget.mode == VisionScanMode.productPhoto ? 'Foto Produk' : 'Scan Barcode / AI Kamera'),
         actions: [
           IconButton(
             tooltip: 'Flash',
@@ -134,11 +140,18 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          MobileScanner(
-            controller: _controller,
-            onDetect: _onDetect,
-          ),
-          Center(
+          if (widget.mode == VisionScanMode.barcode || widget.mode == VisionScanMode.combined)
+            MobileScanner(
+              controller: _controller,
+              onDetect: _onDetect,
+            )
+          else
+            const ColoredBox(
+              color: Colors.black,
+              child: Center(child: Icon(Icons.camera_alt_outlined, color: Colors.white70, size: 72)),
+            ),
+          if (widget.mode == VisionScanMode.barcode || widget.mode == VisionScanMode.combined)
+            Center(
             child: Container(
               width: 260,
               height: 150,
@@ -155,7 +168,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.allowPhotoCapture)
+                if (widget.allowPhotoCapture && widget.mode != VisionScanMode.barcode)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: FilledButton.icon(
@@ -171,7 +184,13 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Text(
-                    'Arahkan ke barcode atau gunakan tombol foto untuk pencocokan visual barang.',
+                    widget.mode == VisionScanMode.barcode
+                        ? 'Arahkan kamera ke barcode barang.'
+                        : widget.mode == VisionScanMode.aiLookup
+                            ? 'Ambil satu foto. POS akan langsung mencari barang yang cocok.'
+                            : widget.mode == VisionScanMode.productPhoto
+                                ? 'Ambil foto katalog barang untuk disimpan.'
+                                : 'Arahkan ke barcode atau gunakan tombol foto untuk pencocokan visual barang.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 12),
                   ),
