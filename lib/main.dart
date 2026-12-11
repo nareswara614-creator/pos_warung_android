@@ -50,7 +50,6 @@ class _HomeShellState extends State<HomeShell> {
   late final AiVisionService _visionService;
   int _selectedIndex = 0;
   bool _lanClientMode = false;
-  bool _modeLoaded = false;
 
   @override
   void initState() {
@@ -60,7 +59,6 @@ class _HomeShellState extends State<HomeShell> {
       if (!mounted) return;
       setState(() {
         _lanClientMode = config != null;
-        _modeLoaded = true;
       });
     });
   }
