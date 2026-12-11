@@ -151,7 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         setState(() => _clientConfigured = true);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Terhubung ke HP utama. Katalog kasir akan memakai data pusat.')),
+          const SnackBar(content: Text('Koneksi tersimpan. Tutup lalu buka ulang aplikasi agar menu berubah ke mode kasir jaringan.')),
         );
       }
     } catch (error) {
