@@ -308,7 +308,6 @@ class _PosScreenState extends State<PosScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              const SizedBox(width: 8),
               FilledButton.tonalIcon(
                 onPressed: () => _openScanner(VisionScanMode.aiLookup),
                 icon: const Icon(Icons.center_focus_strong),
