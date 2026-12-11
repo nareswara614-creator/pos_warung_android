@@ -50,13 +50,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     try {
-      final rows = await (widget.db.select(widget.db.transactions)
-            ..where((t) =>
-                t.storeId.equals(widget.storeId) &
-                t.createdAt.isBiggerOrEqualValue(start) &
-                t.createdAt.isSmallerThanValue(end))
+      final allRows = await (widget.db.select(widget.db.transactions)
+            ..where((t) => t.storeId.equals(widget.storeId))
             ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
           .get();
+      final rows = allRows
+          .where((t) => !t.createdAt.isBefore(start) && t.createdAt.isBefore(end))
+          .toList();
 
       final activeRows = rows.where((t) => t.status == 'completed').toList();
       final ids = activeRows.map((t) => t.id).toList();
@@ -132,16 +132,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     try {
       await widget.db.transaction(() async {
-        final updated = await (widget.db.update(widget.db.transactions)
-              ..where((t) => t.id.equals(transaction.id) & t.status.equals('completed')))
+        final currentTransaction = await (widget.db.select(widget.db.transactions)
+              ..where((t) => t.id.equals(transaction.id)))
+            .getSingleOrNull();
+        if (currentTransaction == null || currentTransaction.status != 'completed') {
+          throw StateError('Transaksi sudah dibatalkan atau sedang diproses.');
+        }
+        await (widget.db.update(widget.db.transactions)
+              ..where((t) => t.id.equals(transaction.id)))
             .write(TransactionsCompanion(
           status: const Value('voided'),
           voidReason: Value(reasonCtrl.text.trim()),
           voidedAt: Value(DateTime.now()),
         ));
-        if (updated != 1) {
-          throw StateError('Transaksi sudah dibatalkan atau sedang diproses.');
-        }
 
         final items = await (widget.db.select(widget.db.transactionItems)
               ..where((i) => i.transactionId.equals(transaction.id)))
