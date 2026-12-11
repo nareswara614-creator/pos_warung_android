@@ -199,7 +199,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
-  Widget _summaryCard(String title, int value, IconData icon, Color color, String note) {
+  Widget _summaryCard(String title, String value, IconData icon, Color color, String note) {
     return Card(
       elevation: 0,
       color: color.withOpacity(.08),
@@ -216,7 +216,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                _rupiah.format(value),
+                value,
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ),
@@ -269,9 +269,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
               children: [
-                _summaryCard('Omzet', _totalSales, Icons.payments_outlined, Colors.teal, 'Total penjualan'),
-                _summaryCard('Modal terjual', _totalCost, Icons.account_balance_wallet_outlined, Colors.indigo, 'Modal barang terjual'),
-                _summaryCard('Laba kotor', _grossProfit, Icons.trending_up, Colors.green, 'Sebelum biaya operasional'),
+                _summaryCard('Omzet', _rupiah.format(_totalSales), Icons.payments_outlined, Colors.teal, 'Total penjualan'),
+                _summaryCard('Modal terjual', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_totalCost), Icons.account_balance_wallet_outlined, Colors.indigo, 'Modal barang terjual'),
+                _summaryCard('Laba kotor', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_grossProfit), Icons.trending_up, Colors.green, 'Sebelum biaya operasional'),
                 Card(
                   elevation: 0,
                   child: Padding(
