@@ -1,0 +1,265 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../../db/app_database.dart';
+
+/// Authenticated LAN API hosted by the primary POS phone.
+class LanPosServer {
+  LanPosServer(this.db);
+
+  final AppDatabase db;
+  static const int port = 8765;
+  static const _tokenKey = 'pos_warung_lan_server_token';
+  static const _secureStorage = FlutterSecureStorage();
+
+  HttpServer? _server;
+  StreamSubscription<HttpRequest>? _subscription;
+  String? _token;
+
+  bool get isRunning => _server != null;
+  String? get token => _token;
+
+  Future<String> ensureToken() async {
+    final existing = await _secureStorage.read(key: _tokenKey);
+    if (existing != null && existing.length >= 40) {
+      _token = existing;
+      return existing;
+    }
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    final generated = base64UrlEncode(bytes).replaceAll('=', '');
+    await _secureStorage.write(key: _tokenKey, value: generated);
+    _token = generated;
+    return generated;
+  }
+
+  Future<List<String>> start() async {
+    if (_server != null) return localAddresses();
+    await ensureToken();
+    final server = await HttpServer.bind(InternetAddress.anyIPv4, port, shared: false);
+    _server = server;
+    _subscription = server.listen(_handleRequest, onError: (_) {}, cancelOnError: false);
+    return localAddresses();
+  }
+
+  Future<void> stop() async {
+    await _subscription?.cancel();
+    _subscription = null;
+    await _server?.close(force: true);
+    _server = null;
+  }
+
+  Future<List<String>> localAddresses() async {
+    final interfaces = await NetworkInterface.list(
+      includeLoopback: false,
+      type: InternetAddressType.IPv4,
+    );
+    final addresses = <String>{};
+    for (final interface in interfaces) {
+      for (final address in interface.addresses) {
+        if (!address.isLoopback && address.type == InternetAddressType.IPv4) {
+          addresses.add(address.address);
+        }
+      }
+    }
+    return addresses.toList()..sort();
+  }
+
+  Future<void> _handleRequest(HttpRequest request) async {
+    final response = request.response;
+    response.headers.contentType = ContentType.json;
+    response.headers.set('Cache-Control', 'no-store');
+    try {
+      final path = request.uri.path;
+      if (request.method == 'GET' && path == '/health') {
+        await _write(response, HttpStatus.ok, {'ok': true, 'service': 'POS Warung LAN'});
+        return;
+      }
+      if (!_authorized(request)) {
+        await _write(response, HttpStatus.unauthorized, {'error': 'unauthorized'});
+        return;
+      }
+      if (request.method == 'GET' && path == '/v1/products') {
+        final products = await (db.select(db.products)
+              ..where((p) => p.storeId.equals('store_01'))
+              ..orderBy([(p) => OrderingTerm.asc(p.name)]))
+            .get();
+        await _write(response, HttpStatus.ok, {
+          'products': products.map((p) => {
+            'id': p.id,
+            'name': p.name,
+            'barcode': p.barcode,
+            'sellPrice': p.sellPrice,
+            'costPrice': p.costPrice,
+            'stock': p.stock,
+            'updatedAt': p.updatedAt.toIso8601String(),
+          }).toList(),
+        });
+        return;
+      }
+      if (request.method == 'POST' && path == '/v1/transactions') {
+        await _createTransaction(request, response);
+        return;
+      }
+      await _write(response, HttpStatus.notFound, {'error': 'not_found'});
+    } catch (error) {
+      if (!response.headersSent) {
+        await _write(response, HttpStatus.internalServerError, {'error': 'server_error'});
+      } else {
+        await response.close();
+      }
+    }
+  }
+
+  bool _authorized(HttpRequest request) {
+    final expected = _token;
+    final supplied = request.headers.value(HttpHeaders.authorizationHeader) ?? '';
+    if (expected == null || !supplied.startsWith('Bearer ')) return false;
+    final candidate = supplied.substring(7);
+    if (candidate.length != expected.length) return false;
+    var difference = 0;
+    for (var i = 0; i < expected.length; i++) {
+      difference |= expected.codeUnitAt(i) ^ candidate.codeUnitAt(i);
+    }
+    return difference == 0;
+  }
+
+  Future<void> _createTransaction(HttpRequest request, HttpResponse response) async {
+    final body = await utf8.decoder.bind(request).join();
+    if (body.length > 64 * 1024) {
+      await _write(response, HttpStatus.requestEntityTooLarge, {'error': 'payload_too_large'});
+      return;
+    }
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) {
+      await _write(response, HttpStatus.badRequest, {'error': 'invalid_payload'});
+      return;
+    }
+    final requestId = (decoded['requestId'] ?? '').toString().trim();
+    final paid = decoded['paid'];
+    final discount = decoded['discount'] ?? 0;
+    final rawItems = decoded['items'];
+    if (requestId.isEmpty || requestId.length > 100 ||
+        paid is! int || discount is! int || rawItems is! List || rawItems.isEmpty) {
+      await _write(response, HttpStatus.badRequest, {'error': 'invalid_transaction'});
+      return;
+    }
+
+    final quantities = <int, int>{};
+    for (final raw in rawItems) {
+      if (raw is! Map || raw['productId'] is! int || raw['qty'] is! int || raw['qty'] <= 0) {
+        await _write(response, HttpStatus.badRequest, {'error': 'invalid_item'});
+        return;
+      }
+      final id = raw['productId'] as int;
+      quantities[id] = (quantities[id] ?? 0) + (raw['qty'] as int);
+    }
+    if (quantities.values.any((qty) => qty <= 0 || qty > 10000)) {
+      await _write(response, HttpStatus.badRequest, {'error': 'invalid_quantity'});
+      return;
+    }
+
+    var duplicate = false;
+    late String invoice;
+    late int total;
+    try {
+      await db.transaction(() async {
+        final prior = await (db.select(db.transactions)
+              ..where((t) => t.requestId.equals(requestId)))
+            .getSingleOrNull();
+        if (prior != null) {
+          duplicate = true;
+          invoice = prior.invoiceCode;
+          total = prior.totalAmount;
+          return;
+        }
+
+        final products = <Product>[];
+        for (final entry in quantities.entries) {
+          final product = await (db.select(db.products)
+                ..where((p) => p.id.equals(entry.key) & p.storeId.equals('store_01')))
+              .getSingleOrNull();
+          if (product == null) throw StateError('Barang tidak ditemukan: ${entry.key}');
+          if (product.stock < entry.value) throw StateError('Stok ${product.name} tidak mencukupi.');
+          products.add(product);
+        }
+
+        final subtotal = products.fold<int>(
+          0,
+          (sum, product) => sum + product.sellPrice * quantities[product.id]!,
+        );
+        if (discount < 0 || discount > subtotal) throw StateError('Diskon tidak valid.');
+        total = subtotal - discount;
+        if (paid < total) throw StateError('Uang pembayaran kurang.');
+
+        invoice = 'INV-$requestId';
+        final change = paid - total;
+        final transactionId = await db.into(db.transactions).insert(
+          TransactionsCompanion.insert(
+            storeId: const Value('store_01'),
+            invoiceCode: invoice,
+            requestId: Value(requestId),
+            totalAmount: Value(total),
+            paidAmount: Value(paid),
+            changeAmount: Value(change),
+            discountAmount: Value(discount),
+          ),
+        );
+
+        for (final product in products) {
+          final qty = quantities[product.id]!;
+          final nextStock = product.stock - qty;
+          await db.into(db.transactionItems).insert(
+            TransactionItemsCompanion.insert(
+              transactionId: transactionId,
+              productId: product.id,
+              productName: product.name,
+              qty: Value(qty),
+              unitPrice: Value(product.sellPrice),
+              subtotal: Value(product.sellPrice * qty),
+              unitCost: Value(product.costPrice),
+            ),
+          );
+          await (db.update(db.products)..where((p) => p.id.equals(product.id)))
+              .write(ProductsCompanion(
+                stock: Value(nextStock),
+                updatedAt: Value(DateTime.now()),
+              ));
+          final rawDeviceId = (decoded['deviceId'] ?? 'kasir_lan').toString();
+          final deviceId = rawDeviceId.substring(0, min(64, rawDeviceId.length));
+          await db.into(db.stockMovements).insert(
+            StockMovementsCompanion.insert(
+              storeId: const Value('store_01'),
+              productId: product.id,
+              productName: product.name,
+              qtyDelta: -qty,
+              stockBefore: product.stock,
+              stockAfter: nextStock,
+              reason: 'Penjualan $invoice',
+              deviceId: Value(deviceId),
+            ),
+          );
+        }
+      });
+
+      await _write(response, HttpStatus.ok, {
+        'ok': true,
+        'duplicate': duplicate,
+        'invoice': invoice,
+        'total': total,
+      });
+    } on StateError catch (error) {
+      await _write(response, HttpStatus.conflict, {'error': error.message});
+    }
+  }
+
+  Future<void> _write(HttpResponse response, int status, Object value) async {
+    response.statusCode = status;
+    response.write(jsonEncode(value));
+    await response.close();
+  }
+}
