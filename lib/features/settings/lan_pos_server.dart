@@ -85,7 +85,7 @@ class LanPosServer {
   }
 
   bool _isPrivateIpv4(String value) {
-    final parts = value.split('.').map(int.tryParse).toList();
+    final parts = value.split('.').map((part) => int.tryParse(part)).toList();
     if (parts.length != 4 || parts.any((part) => part == null)) return false;
     final a = parts[0]!;
     final b = parts[1]!;
@@ -129,7 +129,7 @@ class LanPosServer {
           await _write(response, HttpStatus.notFound, {'error': 'photo_not_found'});
           return;
         }
-        response.headers.contentType = ContentType('application', 'octet-stream');
+        response.headers.contentType = ContentType.binary;
         response.add(await photo.readAsBytes());
         await response.close();
         return;
