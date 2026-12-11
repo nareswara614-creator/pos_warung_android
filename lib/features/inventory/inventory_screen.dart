@@ -342,31 +342,61 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 final code = barcodeCtrl.text.trim().isEmpty ? null : barcodeCtrl.text.trim();
 
                 if (existing == null) {
-                  await widget.db.into(widget.db.products).insert(
-                        ProductsCompanion.insert(
+                  await widget.db.transaction(() async {
+                    final newProductId = await widget.db.into(widget.db.products).insert(
+                      ProductsCompanion.insert(
+                        storeId: Value(widget.storeId),
+                        name: name,
+                        barcode: Value(code),
+                        photoPath: Value(photoPath),
+                        sellPrice: Value(price),
+                        costPrice: Value(cost),
+                        stock: Value(stock),
+                      ),
+                    );
+                    if (stock > 0) {
+                      await widget.db.into(widget.db.stockMovements).insert(
+                        StockMovementsCompanion.insert(
                           storeId: Value(widget.storeId),
-                          name: name,
-                          barcode: Value(code),
-                          photoPath: Value(photoPath),
-                          sellPrice: Value(price),
-                          costPrice: Value(cost),
-                          stock: Value(stock),
+                          productId: newProductId,
+                          productName: name,
+                          qtyDelta: stock,
+                          stockBefore: 0,
+                          stockAfter: stock,
+                          reason: 'Stok awal barang',
                         ),
                       );
+                    }
+                  });
                 } else {
-                  await (widget.db.update(widget.db.products)
-                        ..where((p) => p.id.equals(existing.id)))
-                      .write(
-                    ProductsCompanion(
-                      name: Value(name),
-                      barcode: Value(code),
-                      photoPath: Value(photoPath),
-                      sellPrice: Value(price),
-                      costPrice: Value(cost),
-                      stock: Value(stock),
-                      updatedAt: Value(DateTime.now()),
-                    ),
-                  );
+                  await widget.db.transaction(() async {
+                    await (widget.db.update(widget.db.products)
+                          ..where((p) => p.id.equals(existing.id)))
+                        .write(
+                      ProductsCompanion(
+                        name: Value(name),
+                        barcode: Value(code),
+                        photoPath: Value(photoPath),
+                        sellPrice: Value(price),
+                        costPrice: Value(cost),
+                        stock: Value(stock),
+                        updatedAt: Value(DateTime.now()),
+                      ),
+                    );
+                    if (stock != existing.stock) {
+                      await widget.db.into(widget.db.stockMovements).insert(
+                        StockMovementsCompanion.insert(
+                          storeId: Value(widget.storeId),
+                          productId: existing.id,
+                          productName: name,
+                          qtyDelta: stock - existing.stock,
+                          stockBefore: existing.stock,
+                          stockAfter: stock,
+                          reason: 'Perubahan stok melalui edit barang',
+                        ),
+                      );
+                    }
+                  });
                 }
                 if (existing != null && existing.photoPath != photoPath) {
                   await _deletePhotoIfUnused(existing.photoPath);
