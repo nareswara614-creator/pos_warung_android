@@ -12,7 +12,10 @@ import 'features/vision/ai_vision_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = AppDatabase();
-  await SampleWarungSeeder.seedIfEmpty(db, storeId: 'store_01');
+  final lanClientConfig = await LanPosClient().loadConfig();
+  if (lanClientConfig == null) {
+    await SampleWarungSeeder.seedIfEmpty(db, storeId: 'store_01');
+  }
   runApp(PosWarungApp(db: db));
 }
 
