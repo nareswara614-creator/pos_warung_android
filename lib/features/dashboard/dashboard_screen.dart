@@ -73,8 +73,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _todayItems = totalQty;
         _lowStock = low;
         _lowStockCount = products.where((p) => p.stock <= 5).length;
-        _totalStockCost = products.fold(0, (sum, p) => sum + (p.stock * p.costPrice));
-        _estimatedStockProfit = products.fold(0, (sum, p) => sum + (p.stock * (p.sellPrice - p.costPrice)));
+        _totalStockCost = products.fold(0, (sum, p) => sum + (p.costPrice > 0 && p.stock > 0 ? p.stock * p.costPrice : 0));
+        _estimatedStockProfit = products.fold(0, (sum, p) => sum + (p.costPrice > 0 && p.stock > 0 ? p.stock * (p.sellPrice - p.costPrice) : 0));
         _topProducts = top.take(5).toList();
         _recent = today.take(5).toList();
         _loading = false;
@@ -141,8 +141,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _metricCard('Transaksi', '$_todayCount', Icons.receipt_long, Colors.blue, 'Nota berhasil tersimpan'),
                 _metricCard('Barang terjual', '$_todayItems', Icons.shopping_bag_outlined, Colors.deepPurple, 'Jumlah unit hari ini'),
                 _metricCard('Stok menipis', '$_lowStockCount', Icons.warning_amber_rounded, Colors.orange, 'Stok 5 atau kurang'),
-                _metricCard('Total modal stok', _rupiah.format(_totalStockCost), Icons.account_balance_wallet_outlined, Colors.indigo, 'Modal barang yang masih tersedia'),
-                _metricCard('Estimasi profit stok', _rupiah.format(_estimatedStockProfit), Icons.trending_up, Colors.green, 'Potensi laba jika stok terjual'),
+                _metricCard('Total modal stok', _rupiah.format(_totalStockCost), Icons.account_balance_wallet_outlined, Colors.indigo, 'Barang dengan harga modal terisi'),
+                _metricCard('Estimasi profit stok', _rupiah.format(_estimatedStockProfit), Icons.trending_up, Colors.green, 'Estimasi dari barang dengan modal terisi'),
               ],
             ),
             _sectionTitle('Produk terlaris hari ini', Icons.trending_up),
