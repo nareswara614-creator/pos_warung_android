@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../db/app_database.dart';
@@ -287,7 +288,7 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> _saveTransaction({required int paid, required int change, required int discount}) async {
-    final requestId = _pendingRequestId ?? DateTime.now().microsecondsSinceEpoch.toString();
+    final requestId = _pendingRequestId ?? '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
     _pendingRequestId = requestId;
     final invoice = 'INV-$requestId';
     final items = _cart.values.toList();
@@ -306,7 +307,7 @@ class _PosScreenState extends State<PosScreen> {
       _pendingRequestId = null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Transaksi ${result['invoice']} tersimpan di HP utama')),
+          SnackBar(content: Text('Transaksi ${result['invoice']} tersimpan • Kembalian ${_rupiah.format(result['change'] as int)}')),
         );
       }
       return;
