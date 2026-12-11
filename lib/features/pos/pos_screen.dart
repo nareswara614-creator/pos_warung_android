@@ -129,7 +129,13 @@ class _PosScreenState extends State<PosScreen> {
       if (matched != null) {
         await _loadProducts();
         if (!mounted) return;
-        final current = _products.where((p) => p.id == matched.id).firstOrNull;
+        Product? current;
+        for (final product in _products) {
+          if (product.id == matched.id) {
+            current = product;
+            break;
+          }
+        }
         if (current != null) {
           _addToCart(current);
           ScaffoldMessenger.of(context).showSnackBar(
