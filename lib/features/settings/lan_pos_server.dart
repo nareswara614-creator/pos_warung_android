@@ -117,7 +117,7 @@ class LanPosServer {
           return;
         }
         final product = await (db.select(db.products)
-              ..where((p) => p.id.equals(productId).and(p.storeId.equals('store_01'))))
+              ..where((p) => p.id.equals(productId) & p.storeId.equals('store_01')))
             .getSingleOrNull();
         final photoPath = product?.photoPath;
         if (photoPath == null || photoPath.isEmpty) {
@@ -245,7 +245,7 @@ class LanPosServer {
         final products = <Product>[];
         for (final entry in quantities.entries) {
           final product = await (db.select(db.products)
-                ..where((p) => p.id.equals(entry.key).and(p.storeId.equals('store_01'))))
+                ..where((p) => p.id.equals(entry.key) & p.storeId.equals('store_01')))
               .getSingleOrNull();
           if (product == null) throw StateError('Barang tidak ditemukan: ${entry.key}');
           if (product.stock < entry.value) throw StateError('Stok ${product.name} tidak mencukupi.');
