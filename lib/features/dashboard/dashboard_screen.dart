@@ -20,6 +20,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _todayCount = 0;
   int _todayItems = 0;
   int _lowStockCount = 0;
+  int _stockCapital = 0;
+  int _stockEstimatedProfit = 0;
   List<MapEntry<String, int>> _topProducts = [];
   List<Transaction> _recent = [];
   List<Product> _lowStock = [];
@@ -48,6 +50,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ..orderBy([(p) => OrderingTerm.asc(p.stock)]))
           .get();
 
+      final stockCapital = products.fold<int>(0, (sum, p) => sum + (p.stock * p.costPrice));
+      final stockEstimatedProfit = products.fold<int>(0, (sum, p) => sum + (p.stock * (p.sellPrice - p.costPrice)));
+
       final ids = today.map((t) => t.id).toList();
       final items = ids.isEmpty
           ? <TransactionItem>[]
@@ -71,6 +76,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _todayItems = totalQty;
         _lowStock = low;
         _lowStockCount = products.where((p) => p.stock <= 5).length;
+        _stockCapital = stockCapital;
+        _stockEstimatedProfit = stockEstimatedProfit;
         _topProducts = top.take(5).toList();
         _recent = today.take(5).toList();
         _loading = false;
@@ -137,6 +144,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _metricCard('Transaksi', '$_todayCount', Icons.receipt_long, Colors.blue, 'Nota berhasil tersimpan'),
                 _metricCard('Barang terjual', '$_todayItems', Icons.shopping_bag_outlined, Colors.deepPurple, 'Jumlah unit hari ini'),
                 _metricCard('Stok menipis', '$_lowStockCount', Icons.warning_amber_rounded, Colors.orange, 'Stok 5 atau kurang'),
+                _metricCard('Total modal stok', _rupiah.format(_stockCapital), Icons.account_balance_wallet_outlined, Colors.indigo, 'Modal seluruh stok tersisa'),
+                _metricCard('Estimasi profit stok', _rupiah.format(_stockEstimatedProfit), Icons.trending_up, Colors.green, 'Jika seluruh stok terjual'),
               ],
             ),
             _sectionTitle('Produk terlaris hari ini', Icons.trending_up),
