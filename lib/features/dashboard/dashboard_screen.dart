@@ -42,7 +42,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ..where((t) => t.storeId.equals(widget.storeId)))
           .get();
       final today = allTransactions
-          .where((t) => !t.createdAt.isBefore(start) && t.createdAt.isBefore(end))
+          .where((t) => t.status == 'completed' && !t.createdAt.isBefore(start) && t.createdAt.isBefore(end))
           .toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       final products = await (widget.db.select(widget.db.products)
