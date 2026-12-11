@@ -39,6 +39,7 @@ class TransactionItems extends Table {
   IntColumn get qty => integer().withDefault(const Constant(1))();
   IntColumn get unitPrice => integer().withDefault(const Constant(0))();
   IntColumn get subtotal => integer().withDefault(const Constant(0))();
+  IntColumn get unitCost => integer().withDefault(const Constant(0))();
 }
 
 @DriftDatabase(tables: [
@@ -51,7 +52,22 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openDefaultConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(transactionItems, transactionItems.unitCost);
+          }
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+        },
+      );
 
   static LazyDatabase _openDefaultConnection() {
     return LazyDatabase(() async {
