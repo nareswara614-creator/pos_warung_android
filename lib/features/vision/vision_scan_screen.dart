@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image/image.dart' as img;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -118,7 +119,14 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
         photoDir.path,
         'product_${DateTime.now().microsecondsSinceEpoch}$extension',
       );
-      await File(photo.path).copy(savedPath);
+      final originalBytes = await File(photo.path).readAsBytes();
+      final decoded = img.decodeImage(originalBytes);
+      if (decoded == null) throw StateError('Foto tidak dapat dibaca.');
+      final resized = decoded.width > 800
+          ? img.copyResize(decoded, width: 800)
+          : decoded;
+      final compressedBytes = img.encodeJpg(resized, quality: 65);
+      await File(savedPath).writeAsBytes(compressedBytes, flush: true);
       if (mounted) _finishWith(ScanResult(photoPath: savedPath));
     } catch (error) {
       if (mounted) {
