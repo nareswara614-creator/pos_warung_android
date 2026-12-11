@@ -144,6 +144,7 @@ class _PosScreenState extends State<PosScreen> {
     if (_cart.isEmpty) return;
 
     final paidCtrl = TextEditingController(text: _totalAmount.toString());
+    bool saving = false;
 
     await showModalBottomSheet(
       context: context,
@@ -191,8 +192,9 @@ class _PosScreenState extends State<PosScreen> {
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: () async {
+                    onPressed: saving ? null : () async {
                       if (paid < _totalAmount) return;
+                      setSheetState(() => saving = true);
                       try {
                         await _saveTransaction(paid: paid, change: change);
                         if (ctx.mounted) Navigator.pop(ctx);
@@ -202,9 +204,13 @@ class _PosScreenState extends State<PosScreen> {
                             SnackBar(content: Text('Transaksi gagal disimpan: $error')),
                           );
                         }
+                      } finally {
+                        if (ctx.mounted) setSheetState(() => saving = false);
                       }
                     },
-                    child: const Text('Simpan Transaksi'),
+                    child: saving
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Simpan Transaksi'),
                   ),
                 ],
               ),
@@ -256,7 +262,7 @@ class _PosScreenState extends State<PosScreen> {
       }
     });
 
-    setState(() => _cart.clear());
+    if (mounted) setState(() => _cart.clear());
     await _loadProducts();
 
     if (mounted) {
