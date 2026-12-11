@@ -226,6 +226,8 @@ class LanPosServer {
     var duplicate = false;
     late String invoice;
     late int total;
+    late int finalPaid;
+    late int finalChange;
     try {
       await db.transaction(() async {
         final prior = await (db.select(db.transactions)
@@ -235,6 +237,8 @@ class LanPosServer {
           duplicate = true;
           invoice = prior.invoiceCode;
           total = prior.totalAmount;
+          finalPaid = prior.paidAmount;
+          finalChange = prior.changeAmount;
           return;
         }
 
@@ -258,6 +262,8 @@ class LanPosServer {
 
         invoice = 'INV-$requestId';
         final change = paid - total;
+        finalPaid = paid;
+        finalChange = change;
         final transactionId = await db.into(db.transactions).insert(
           TransactionsCompanion.insert(
             storeId: const Value('store_01'),
@@ -311,6 +317,8 @@ class LanPosServer {
         'duplicate': duplicate,
         'invoice': invoice,
         'total': total,
+        'paid': finalPaid,
+        'change': finalChange,
       });
     } on StateError catch (error) {
       await _write(response, HttpStatus.conflict, {'error': error.message});
