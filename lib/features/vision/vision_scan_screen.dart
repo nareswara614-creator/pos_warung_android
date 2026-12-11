@@ -49,6 +49,16 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   bool _torchOn = false;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.photoOnly) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _capturePhoto();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -57,7 +67,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   void _finishWith(ScanResult result) {
     if (_isPopped) return;
     _isPopped = true;
-    _controller.stop();
+    if (!widget.photoOnly) _controller.stop();
     if (mounted) {
       Navigator.of(context).pop<ScanResult>(result);
     }
@@ -136,7 +146,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.photoOnly ? 'Scan AI Barang' : (widget.allowPhotoCapture ? 'Scan Barcode / AI Kamera' : 'Scan Barcode')),
-        actions: [
+        actions: widget.photoOnly ? const [] : [
           IconButton(
             tooltip: 'Flash',
             icon: Icon(_torchOn ? Icons.flash_on : Icons.flash_off),
