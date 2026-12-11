@@ -17,6 +17,8 @@ dependencies:
   mobile_scanner: ^5.2.3
   image_picker: ^1.2.0
   image: ^4.5.4
+  share_plus: ^10.1.4
+  file_picker: ^8.1.6
 
 dev_dependencies:
   flutter_test:
