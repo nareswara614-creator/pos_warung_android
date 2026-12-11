@@ -133,10 +133,10 @@ class LanPosServer {
       }
       await _write(response, HttpStatus.notFound, {'error': 'not_found'});
     } catch (error) {
-      if (!response.headersSent) {
+      try {
         await _write(response, HttpStatus.internalServerError, {'error': 'server_error'});
-      } else {
-        await response.close();
+      } catch (_) {
+        try { await response.close(); } catch (_) {}
       }
     }
   }
