@@ -6,6 +6,7 @@ import 'features/inventory/inventory_screen.dart';
 import 'features/pos/pos_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/settings/lan_pos_client.dart';
 import 'features/vision/ai_vision_service.dart';
 
 void main() async {
@@ -48,53 +49,63 @@ class _HomeShellState extends State<HomeShell> {
   final String _activeStoreName = 'Warung POS';
   late final AiVisionService _visionService;
   int _selectedIndex = 0;
+  bool _lanClientMode = false;
+  bool _modeLoaded = false;
 
   @override
   void initState() {
     super.initState();
     _visionService = AiVisionService(db: widget.db);
+    LanPosClient().loadConfig().then((config) {
+      if (!mounted) return;
+      setState(() {
+        _lanClientMode = config != null;
+        _modeLoaded = true;
+      });
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final screens = <Widget>[
-      DashboardScreen(db: widget.db, storeId: _activeStoreId),
-      PosScreen(
-        db: widget.db,
-        storeId: _activeStoreId,
-        storeName: _activeStoreName,
-        visionService: _visionService,
-      ),
-      InventoryScreen(
-        db: widget.db,
-        storeId: _activeStoreId,
-        visionService: _visionService,
-      ),
-      ReportsScreen(
-        db: widget.db,
-        storeId: _activeStoreId,
-      ),
-      SettingsScreen(db: widget.db),
-    ];
+    final cashierScreen = PosScreen(
+      db: widget.db,
+      storeId: _activeStoreId,
+      storeName: _activeStoreName,
+      visionService: _visionService,
+    );
+    final screens = _lanClientMode
+        ? <Widget>[cashierScreen, SettingsScreen(db: widget.db)]
+        : <Widget>[
+            DashboardScreen(db: widget.db, storeId: _activeStoreId),
+            cashierScreen,
+            InventoryScreen(db: widget.db, storeId: _activeStoreId, visionService: _visionService),
+            ReportsScreen(db: widget.db, storeId: _activeStoreId),
+            SettingsScreen(db: widget.db),
+          ];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_activeStoreName, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(_lanClientMode ? 'Kasir Jaringan' : _activeStoreName, style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: IndexedStack(
         index: _selectedIndex,
         children: screens,
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
+        selectedIndex: _selectedIndex.clamp(0, screens.length - 1),
         onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
-          NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
-          NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Barang'),
-          NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
-        ],
+        destinations: _lanClientMode
+            ? const [
+                NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
+              ]
+            : const [
+                NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
+                NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Barang'),
+                NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
+                NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
+              ],
       ),
     );
   }
