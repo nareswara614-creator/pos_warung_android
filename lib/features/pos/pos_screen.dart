@@ -144,6 +144,7 @@ class _PosScreenState extends State<PosScreen> {
     if (_cart.isEmpty) return;
 
     final paidCtrl = TextEditingController(text: _totalAmount.toString());
+    final discountCtrl = TextEditingController(text: '0');
     bool saving = false;
 
     await showModalBottomSheet(
@@ -153,7 +154,9 @@ class _PosScreenState extends State<PosScreen> {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             final paid = int.tryParse(paidCtrl.text) ?? 0;
-            final change = paid - _totalAmount;
+            final discount = int.tryParse(discountCtrl.text) ?? 0;
+            final payable = (_totalAmount - discount).clamp(0, _totalAmount);
+            final change = paid - payable;
 
             return Padding(
               padding: EdgeInsets.only(
@@ -167,10 +170,25 @@ class _PosScreenState extends State<PosScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Total: ${_rupiah.format(_totalAmount)}',
+                    'Subtotal: ${_rupiah.format(_totalAmount)}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  Text('Diskon: ${_rupiah.format(discount)}'),
+                  Text(
+                    'Total bayar: ${_rupiah.format(payable)}',
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
+                  TextField(
+                    controller: discountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Diskon (Rp)',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setSheetState(() {}),
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: paidCtrl,
                     keyboardType: TextInputType.number,
@@ -193,10 +211,15 @@ class _PosScreenState extends State<PosScreen> {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: saving ? null : () async {
-                      if (paid < _totalAmount) return;
+                      if (discount < 0 || discount > _totalAmount || paid < payable) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Periksa diskon dan uang pembayaran.')),
+                        );
+                        return;
+                      }
                       setSheetState(() => saving = true);
                       try {
-                        await _saveTransaction(paid: paid, change: change);
+                        await _saveTransaction(paid: paid, change: change, discountAmount: discount);
                         if (ctx.mounted) Navigator.pop(ctx);
                       } catch (error) {
                         if (mounted) {
@@ -221,10 +244,10 @@ class _PosScreenState extends State<PosScreen> {
     );
   }
 
-  Future<void> _saveTransaction({required int paid, required int change}) async {
-    final invoice = 'INV-${DateTime.now().millisecondsSinceEpoch}';
+  Future<void> _saveTransaction({required int paid, required int change, required int discountAmount}) async {
+    final invoice = 'INV-${DateTime.now().microsecondsSinceEpoch}';
     final items = _cart.values.toList();
-    final total = _totalAmount;
+    final total = _totalAmount - discountAmount;
 
     await widget.db.transaction(() async {
       final trxId = await widget.db.into(widget.db.transactions).insert(
@@ -234,6 +257,7 @@ class _PosScreenState extends State<PosScreen> {
               totalAmount: Value(total),
               paidAmount: Value(paid),
               changeAmount: Value(change),
+              discountAmount: Value(discountAmount),
             ),
           );
 
@@ -245,6 +269,7 @@ class _PosScreenState extends State<PosScreen> {
                 productName: item.product.name,
                 qty: Value(item.qty),
                 unitPrice: Value(item.product.sellPrice),
+                costPrice: Value(item.product.costPrice),
                 subtotal: Value(item.subtotal),
               ),
             );
@@ -259,6 +284,15 @@ class _PosScreenState extends State<PosScreen> {
         await (widget.db.update(widget.db.products)
               ..where((p) => p.id.equals(item.product.id)))
             .write(ProductsCompanion(stock: Value(nextStock)));
+        await widget.db.into(widget.db.stockMovements).insert(
+          StockMovementsCompanion.insert(
+            storeId: Value(widget.storeId),
+            productId: item.product.id,
+            quantityChange: -item.qty,
+            reason: 'Penjualan',
+            note: Value(invoice),
+          ),
+        );
       }
     });
 
