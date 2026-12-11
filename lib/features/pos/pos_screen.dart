@@ -39,6 +39,7 @@ class _PosScreenState extends State<PosScreen> {
   List<Product> _products = [];
   String _query = '';
   bool _savingTransaction = false;
+  String? _pendingRequestId;
 
   @override
   void initState() {
@@ -69,6 +70,7 @@ class _PosScreenState extends State<PosScreen> {
       );
       return;
     }
+    _pendingRequestId = null;
     setState(() {
       final existing = _cart[product.id];
       if (existing != null) {
@@ -263,15 +265,28 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> _saveTransaction({required int paid, required int change, required int discount}) async {
-    final invoice = 'INV-${DateTime.now().microsecondsSinceEpoch}';
+    final requestId = _pendingRequestId ?? DateTime.now().microsecondsSinceEpoch.toString();
+    _pendingRequestId = requestId;
+    final invoice = 'INV-$requestId';
     final items = _cart.values.toList();
     final total = _totalAmount - discount;
+
+    final existing = await (widget.db.select(widget.db.transactions)
+          ..where((t) => t.requestId.equals(requestId)))
+        .getSingleOrNull();
+    if (existing != null) {
+      setState(() => _cart.clear());
+      await _loadProducts();
+      _pendingRequestId = null;
+      return;
+    }
 
     await widget.db.transaction(() async {
       final trxId = await widget.db.into(widget.db.transactions).insert(
             TransactionsCompanion.insert(
               storeId: Value(widget.storeId),
               invoiceCode: invoice,
+              requestId: Value(requestId),
               totalAmount: Value(total),
               paidAmount: Value(paid),
               changeAmount: Value(change),
@@ -307,6 +322,7 @@ class _PosScreenState extends State<PosScreen> {
 
     setState(() => _cart.clear());
     await _loadProducts();
+    _pendingRequestId = null;
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -391,6 +407,7 @@ class _PosScreenState extends State<PosScreen> {
                               icon: const Icon(Icons.remove_circle_outline),
                               onPressed: () {
                                 setState(() {
+                                  _pendingRequestId = null;
                                   if (inCart <= 1) {
                                     _cart.remove(p.id);
                                   } else {
@@ -431,7 +448,10 @@ class _PosScreenState extends State<PosScreen> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => setState(() => _cart.clear()),
+                  onPressed: () => setState(() {
+                    _cart.clear();
+                    _pendingRequestId = null;
+                  }),
                   child: const Text('Batal'),
                 ),
                 const SizedBox(width: 8),
