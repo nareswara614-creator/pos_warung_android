@@ -236,6 +236,7 @@ class _PosScreenState extends State<PosScreen> {
                       setSheetState(() => _savingTransaction = true);
                       try {
                         await _saveTransaction(paid: paid, change: change, discount: discount);
+                        setSheetState(() => _savingTransaction = false);
                         if (ctx.mounted) Navigator.pop(ctx);
                       } catch (error) {
                         setSheetState(() => _savingTransaction = false);
