@@ -58,19 +58,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
           .get();
 
-      final ids = rows.map((t) => t.id).toList();
+      final activeRows = rows.where((t) => t.status == 'completed').toList();
+      final ids = activeRows.map((t) => t.id).toList();
       final items = ids.isEmpty
           ? <TransactionItem>[]
           : await (widget.db.select(widget.db.transactionItems)
                 ..where((i) => i.transactionId.isIn(ids)))
               .get();
 
-      final sales = rows.fold(0, (sum, t) => sum + t.totalAmount);
+      final sales = activeRows.fold(0, (sum, t) => sum + t.totalAmount);
+      final discounts = activeRows.fold(0, (sum, t) => sum + t.discountAmount);
       final cost = items.fold(0, (sum, item) => sum + item.unitCost * item.qty);
       final profit = items.fold(
-        0,
-        (sum, item) => sum + (item.unitPrice - item.unitCost) * item.qty,
-      );
+            0,
+            (sum, item) => sum + (item.unitPrice - item.unitCost) * item.qty,
+          ) -
+          discounts;
 
       if (!mounted) return;
       setState(() {
@@ -78,7 +81,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _totalSales = sales;
         _totalCost = cost;
         _grossProfit = profit;
-        _transactionCount = rows.length;
+        _transactionCount = activeRows.length;
         _hasUnknownCost = items.any((item) => item.unitCost <= 0);
         _loading = false;
       });
@@ -95,6 +98,93 @@ class _ReportsScreenState extends State<ReportsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _cancelTransaction(Transaction transaction) async {
+    if (transaction.status != 'completed') return;
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Batalkan ${transaction.invoiceCode}?'),
+        content: TextField(
+          controller: reasonCtrl,
+          decoration: const InputDecoration(
+            labelText: 'Alasan pembatalan',
+            hintText: 'Contoh: salah input barang',
+          ),
+          maxLines: 2,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Kembali')),
+          FilledButton(
+            onPressed: () {
+              if (reasonCtrl.text.trim().isEmpty) return;
+              Navigator.pop(ctx, true);
+            },
+            child: const Text('Batalkan transaksi'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await widget.db.transaction(() async {
+        final updated = await (widget.db.update(widget.db.transactions)
+              ..where((t) => t.id.equals(transaction.id) & t.status.equals('completed')))
+            .write(TransactionsCompanion(
+          status: const Value('voided'),
+          voidReason: Value(reasonCtrl.text.trim()),
+          voidedAt: Value(DateTime.now()),
+        ));
+        if (updated != 1) {
+          throw StateError('Transaksi sudah dibatalkan atau sedang diproses.');
+        }
+
+        final items = await (widget.db.select(widget.db.transactionItems)
+              ..where((i) => i.transactionId.equals(transaction.id)))
+            .get();
+        for (final item in items) {
+          final product = await (widget.db.select(widget.db.products)
+                ..where((p) => p.id.equals(item.productId)))
+              .getSingleOrNull();
+          if (product == null) {
+            throw StateError('Barang ${item.productName} tidak ditemukan. Stok tidak dapat dikembalikan.');
+          }
+          final nextStock = product.stock + item.qty;
+          await (widget.db.update(widget.db.products)
+                ..where((p) => p.id.equals(product.id)))
+              .write(ProductsCompanion(
+            stock: Value(nextStock),
+            updatedAt: Value(DateTime.now()),
+          ));
+          await widget.db.into(widget.db.stockMovements).insert(
+            StockMovementsCompanion.insert(
+              storeId: Value(widget.storeId),
+              productId: product.id,
+              productName: item.productName,
+              qtyDelta: item.qty,
+              stockBefore: product.stock,
+              stockAfter: nextStock,
+              reason: 'Pembatalan ${transaction.invoiceCode}: ${reasonCtrl.text.trim()}',
+            ),
+          );
+        }
+      });
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Transaksi dibatalkan dan stok dikembalikan.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Pembatalan gagal: $error')),
+        );
+      }
+    }
   }
 
   String get _periodLabel {
@@ -223,10 +313,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ..._transactions.map(
                 (t) => ListTile(
                   title: Text(t.invoiceCode),
-                  subtitle: Text(_dateFmt.format(t.createdAt)),
-                  trailing: Text(
-                    _rupiah.format(t.totalAmount),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  subtitle: Text(
+                    t.status == 'completed'
+                        ? _dateFmt.format(t.createdAt)
+                        : '${_dateFmt.format(t.createdAt)} • DIBATALKAN',
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _rupiah.format(t.totalAmount),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      if (t.status == 'completed')
+                        PopupMenuButton<String>(
+                          tooltip: 'Aksi transaksi',
+                          onSelected: (value) {
+                            if (value == 'cancel') _cancelTransaction(t);
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(value: 'cancel', child: Text('Batalkan transaksi')),
+                          ],
+                        ),
+                    ],
                   ),
                 ),
               ),
