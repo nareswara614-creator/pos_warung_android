@@ -83,6 +83,31 @@ class LanPosServer {
         await _write(response, HttpStatus.unauthorized, {'error': 'unauthorized'});
         return;
       }
+      if (request.method == 'GET' && path.startsWith('/v1/products/') && path.endsWith('/photo')) {
+        final parts = path.split('/');
+        final productId = parts.length == 5 ? int.tryParse(parts[3]) : null;
+        if (productId == null) {
+          await _write(response, HttpStatus.badRequest, {'error': 'invalid_product_id'});
+          return;
+        }
+        final product = await (db.select(db.products)
+              ..where((p) => p.id.equals(productId) & p.storeId.equals('store_01')))
+            .getSingleOrNull();
+        final photoPath = product?.photoPath;
+        if (photoPath == null || photoPath.isEmpty) {
+          await _write(response, HttpStatus.notFound, {'error': 'photo_not_found'});
+          return;
+        }
+        final photo = File(photoPath);
+        if (!await photo.exists()) {
+          await _write(response, HttpStatus.notFound, {'error': 'photo_not_found'});
+          return;
+        }
+        response.headers.contentType = ContentType('application', 'octet-stream');
+        response.add(await photo.readAsBytes());
+        await response.close();
+        return;
+      }
       if (request.method == 'GET' && path == '/v1/products') {
         final products = await (db.select(db.products)
               ..where((p) => p.storeId.equals('store_01'))
@@ -96,6 +121,7 @@ class LanPosServer {
             'sellPrice': p.sellPrice,
             'costPrice': p.costPrice,
             'stock': p.stock,
+            'hasPhoto': p.photoPath != null && p.photoPath!.isNotEmpty,
             'updatedAt': p.updatedAt.toIso8601String(),
           }).toList(),
         });
