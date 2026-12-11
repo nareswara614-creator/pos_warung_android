@@ -260,6 +260,7 @@ class _PosScreenState extends State<PosScreen> {
                 qty: Value(item.qty),
                 unitPrice: Value(item.product.sellPrice),
                 subtotal: Value(item.subtotal),
+                unitCost: Value(item.product.costPrice),
               ),
             );
 
