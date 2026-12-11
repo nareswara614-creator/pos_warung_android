@@ -16,11 +16,11 @@ class LanPosServer {
   static const _tokenKey = 'pos_warung_lan_server_token';
   static const _secureStorage = FlutterSecureStorage();
 
-  HttpServer? _server;
-  StreamSubscription<HttpRequest>? _subscription;
+  final List<HttpServer> _servers = [];
+  final List<StreamSubscription<HttpRequest>> _subscriptions = [];
   String? _token;
 
-  bool get isRunning => _server != null;
+  bool get isRunning => _servers.isNotEmpty;
   String? get token => _token;
 
   Future<String> ensureToken() async {
@@ -38,19 +38,34 @@ class LanPosServer {
   }
 
   Future<List<String>> start() async {
-    if (_server != null) return localAddresses();
+    if (isRunning) return localAddresses();
     await ensureToken();
-    final server = await HttpServer.bind(InternetAddress.anyIPv4, port, shared: false);
-    _server = server;
-    _subscription = server.listen(_handleRequest, onError: (_) {}, cancelOnError: false);
-    return localAddresses();
+    final addresses = await localAddresses();
+    if (addresses.isEmpty) {
+      throw StateError('Tidak ada alamat Wi-Fi lokal. Aktifkan Wi-Fi atau hotspot terlebih dahulu.');
+    }
+    try {
+      for (final ip in addresses) {
+        final server = await HttpServer.bind(InternetAddress(ip), port, shared: false);
+        _servers.add(server);
+        _subscriptions.add(server.listen(_handleRequest, onError: (_) {}, cancelOnError: false));
+      }
+    } catch (_) {
+      await stop();
+      rethrow;
+    }
+    return addresses;
   }
 
   Future<void> stop() async {
-    await _subscription?.cancel();
-    _subscription = null;
-    await _server?.close(force: true);
-    _server = null;
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    _subscriptions.clear();
+    for (final server in _servers) {
+      await server.close(force: true);
+    }
+    _servers.clear();
   }
 
   Future<List<String>> localAddresses() async {
@@ -61,12 +76,23 @@ class LanPosServer {
     final addresses = <String>{};
     for (final interface in interfaces) {
       for (final address in interface.addresses) {
-        if (!address.isLoopback && address.type == InternetAddressType.IPv4) {
+        if (!address.isLoopback && address.type == InternetAddressType.IPv4 && _isPrivateIpv4(address.address)) {
           addresses.add(address.address);
         }
       }
     }
     return addresses.toList()..sort();
+  }
+
+  bool _isPrivateIpv4(String value) {
+    final parts = value.split('.').map(int.tryParse).toList();
+    if (parts.length != 4 || parts.any((part) => part == null)) return false;
+    final a = parts[0]!;
+    final b = parts[1]!;
+    return a == 10 ||
+        (a == 172 && b >= 16 && b <= 31) ||
+        (a == 192 && b == 168) ||
+        (a == 169 && b == 254);
   }
 
   Future<void> _handleRequest(HttpRequest request) async {
