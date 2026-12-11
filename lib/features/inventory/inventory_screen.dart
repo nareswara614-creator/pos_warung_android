@@ -125,7 +125,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       onPressed: () async {
                         final res = await Navigator.of(ctx).push<ScanResult>(
                           MaterialPageRoute(
-                            builder: (_) => const VisionScanScreen(allowPhotoCapture: false),
+                            builder: (_) => const VisionScanScreen(allowPhotoCapture: false, mode: VisionScanMode.barcode),
                           ),
                         );
                         if (res?.barcode != null) {
@@ -159,7 +159,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       onPressed: () async {
                         final res = await Navigator.of(ctx).push<ScanResult>(
                           MaterialPageRoute(
-                            builder: (_) => const VisionScanScreen(allowPhotoCapture: true),
+                            builder: (_) => const VisionScanScreen(allowPhotoCapture: true, mode: VisionScanMode.productPhoto),
                           ),
                         );
                         if (res?.photoPath != null) {
