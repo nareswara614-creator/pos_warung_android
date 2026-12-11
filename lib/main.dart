@@ -16,13 +16,14 @@ void main() async {
   if (lanClientConfig == null) {
     await SampleWarungSeeder.seedIfEmpty(db, storeId: 'store_01');
   }
-  runApp(PosWarungApp(db: db));
+  runApp(PosWarungApp(db: db, lanClientMode: lanClientConfig != null));
 }
 
 class PosWarungApp extends StatelessWidget {
   final AppDatabase db;
+  final bool lanClientMode;
 
-  const PosWarungApp({super.key, required this.db});
+  const PosWarungApp({super.key, required this.db, required this.lanClientMode});
 
   @override
   Widget build(BuildContext context) {
@@ -33,15 +34,16 @@ class PosWarungApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
-      home: HomeShell(db: db),
+      home: HomeShell(db: db, lanClientMode: lanClientMode),
     );
   }
 }
 
 class HomeShell extends StatefulWidget {
   final AppDatabase db;
+  final bool lanClientMode;
 
-  const HomeShell({super.key, required this.db});
+  const HomeShell({super.key, required this.db, required this.lanClientMode});
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -52,18 +54,11 @@ class _HomeShellState extends State<HomeShell> {
   final String _activeStoreName = 'Warung POS';
   late final AiVisionService _visionService;
   int _selectedIndex = 0;
-  bool _lanClientMode = false;
 
   @override
   void initState() {
     super.initState();
     _visionService = AiVisionService(db: widget.db);
-    LanPosClient().loadConfig().then((config) {
-      if (!mounted) return;
-      setState(() {
-        _lanClientMode = config != null;
-      });
-    });
   }
 
   @override
@@ -74,7 +69,7 @@ class _HomeShellState extends State<HomeShell> {
       storeName: _activeStoreName,
       visionService: _visionService,
     );
-    final screens = _lanClientMode
+    final screens = widget.lanClientMode
         ? <Widget>[cashierScreen, SettingsScreen(db: widget.db)]
         : <Widget>[
             DashboardScreen(db: widget.db, storeId: _activeStoreId),
@@ -86,7 +81,7 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_lanClientMode ? 'Kasir Jaringan' : _activeStoreName, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(widget.lanClientMode ? 'Kasir Jaringan' : _activeStoreName, style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: IndexedStack(
         index: _selectedIndex,
@@ -95,7 +90,7 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex.clamp(0, screens.length - 1),
         onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
-        destinations: _lanClientMode
+        destinations: widget.lanClientMode
             ? const [
                 NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
                 NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
