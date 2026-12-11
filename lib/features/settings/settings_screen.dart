@@ -51,11 +51,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final documents = await getApplicationDocumentsDirectory();
     final databaseFile = File(p.join(documents.path, 'pos_warung_lite.sqlite'));
     final photoDirectory = Directory(p.join(documents.path, 'product_photos'));
+    final lanPhotoDirectory = Directory(p.join(documents.path, 'lan_product_photos'));
     final backupDirectory = Directory(p.join(documents.path, 'backups'));
 
     var databaseBytes = 0;
     if (await databaseFile.exists()) databaseBytes = await databaseFile.length();
-    final photoBytes = await DatabaseBackupService.directorySize(photoDirectory);
+    final photoBytes = await DatabaseBackupService.directorySize(photoDirectory) +
+        await DatabaseBackupService.directorySize(lanPhotoDirectory);
     final backupBytes = await DatabaseBackupService.directorySize(backupDirectory);
     final availableBytes = await DatabaseBackupService.availableBytes();
 
