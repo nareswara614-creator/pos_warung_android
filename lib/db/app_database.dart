@@ -41,17 +41,38 @@ class TransactionItems extends Table {
   IntColumn get subtotal => integer().withDefault(const Constant(0))();
 }
 
+class StockMovements extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  IntColumn get productId => integer().references(Products, #id)();
+  IntColumn get quantityChange => integer()();
+  TextColumn get reason => text()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 @DriftDatabase(tables: [
   Products,
   Transactions,
   TransactionItems,
+  StockMovements,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? _openDefaultConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(stockMovements);
+          }
+        },
+      );
 
   static LazyDatabase _openDefaultConnection() {
     return LazyDatabase(() async {
