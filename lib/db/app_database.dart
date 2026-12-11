@@ -42,17 +42,31 @@ class TransactionItems extends Table {
   IntColumn get unitCost => integer().withDefault(const Constant(0))();
 }
 
+class StockMovements extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  IntColumn get productId => integer()();
+  TextColumn get productName => text()();
+  IntColumn get qtyDelta => integer()();
+  IntColumn get stockBefore => integer()();
+  IntColumn get stockAfter => integer()();
+  TextColumn get reason => text()();
+  TextColumn get deviceId => text().withDefault(const Constant('device_local'))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 @DriftDatabase(tables: [
   Products,
   Transactions,
   TransactionItems,
+  StockMovements,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? _openDefaultConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,6 +76,9 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.addColumn(transactionItems, transactionItems.unitCost);
+          }
+          if (from < 3) {
+            await m.createTable(stockMovements);
           }
         },
         beforeOpen: (details) async {
