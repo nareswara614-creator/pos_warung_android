@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../db/app_database.dart';
 import 'database_backup_service.dart';
 import 'lan_pos_server.dart';
+import 'lan_pos_client.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppDatabase db;
@@ -32,6 +33,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _serverBusy = false;
   List<String> _serverAddresses = [];
   String? _serverToken;
+  final _clientUrlCtrl = TextEditingController();
+  final _clientTokenCtrl = TextEditingController();
+  bool _clientConfigured = false;
 
   String _size(int bytes) {
     if (bytes < 1024) return '$bytes B';
@@ -128,6 +132,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _loadLanClientConfig() async {
+    final config = await LanPosClient().loadConfig();
+    if (!mounted || config == null) return;
+    setState(() {
+      _clientUrlCtrl.text = config['url'] ?? '';
+      _clientTokenCtrl.text = config['token'] ?? '';
+      _clientConfigured = true;
+    });
+  }
+
+  Future<void> _connectCashierClient() async {
+    setState(() => _serverBusy = true);
+    try {
+      final client = LanPosClient();
+      await client.testConnection(_clientUrlCtrl.text, _clientTokenCtrl.text);
+      await client.saveConfig(_clientUrlCtrl.text, _clientTokenCtrl.text);
+      if (mounted) {
+        setState(() => _clientConfigured = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Terhubung ke HP utama. Katalog kasir akan memakai data pusat.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Koneksi gagal: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _serverBusy = false);
+    }
+  }
+
+  Future<void> _disconnectCashierClient() async {
+    await LanPosClient().clearConfig();
+    if (mounted) {
+      setState(() {
+        _clientConfigured = false;
+        _clientTokenCtrl.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mode kasir jaringan dinonaktifkan.')),
+      );
+    }
+  }
+
   Future<void> _startLanServer() async {
     setState(() => _serverBusy = true);
     try {
@@ -171,11 +221,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _lanServer = LanPosServer(widget.db);
     _loadStorage();
+    _loadLanClientConfig();
   }
 
   @override
   void dispose() {
     _lanServer.stop();
+    _clientUrlCtrl.dispose();
+    _clientTokenCtrl.dispose();
     super.dispose();
   }
 
@@ -269,6 +322,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icon(_serverRunning ? Icons.stop_circle_outlined : Icons.play_circle_outline),
                     label: Text(_serverBusy ? 'Memproses...' : (_serverRunning ? 'Matikan server' : 'Nyalakan server')),
                   ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text('Hubungkan HP Kasir', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(_clientConfigured ? 'Mode kasir jaringan aktif' : 'Mode kasir jaringan belum diatur', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text('Isi alamat dan kode akses dari HP utama. Saat terhubung, katalog dan transaksi kasir memakai database HP utama.', style: TextStyle(fontSize: 12)),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _clientUrlCtrl,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(labelText: 'Alamat server (contoh http://192.168.1.2:8765)', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _clientTokenCtrl,
+                    minLines: 2,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Kode akses dari HP utama', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: _serverBusy ? null : _connectCashierClient,
+                    icon: const Icon(Icons.link),
+                    label: Text(_serverBusy ? 'Menguji koneksi...' : 'Simpan & uji koneksi'),
+                  ),
+                  if (_clientConfigured)
+                    OutlinedButton.icon(
+                      onPressed: _serverBusy ? null : _disconnectCashierClient,
+                      icon: const Icon(Icons.link_off),
+                      label: const Text('Putuskan dari HP utama'),
+                    ),
                 ],
               ),
             ),
