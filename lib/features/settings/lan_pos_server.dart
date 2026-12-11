@@ -114,15 +114,23 @@ class LanPosServer {
               ..orderBy([(p) => OrderingTerm.asc(p.name)]))
             .get();
         await _write(response, HttpStatus.ok, {
-          'products': products.map((p) => {
+          'products': products.map((p) {
+            final path = p.photoPath;
+            final photoFile = path == null || path.isEmpty ? null : File(path);
+            final photoStamp = photoFile != null && photoFile.existsSync()
+                ? photoFile.lastModifiedSync().millisecondsSinceEpoch
+                : 0;
+            return {
             'id': p.id,
             'name': p.name,
             'barcode': p.barcode,
             'sellPrice': p.sellPrice,
             'costPrice': p.costPrice,
             'stock': p.stock,
-            'hasPhoto': p.photoPath != null && p.photoPath!.isNotEmpty,
+            'hasPhoto': photoStamp > 0,
+            'photoStamp': photoStamp,
             'updatedAt': p.updatedAt.toIso8601String(),
+          };
           }).toList(),
         });
         return;
