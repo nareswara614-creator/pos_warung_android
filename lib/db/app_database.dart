@@ -24,7 +24,7 @@ class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get storeId => text().withDefault(const Constant('store_01'))();
   TextColumn get invoiceCode => text()();
-  TextColumn get requestId => text().nullable().unique()();
+  TextColumn get requestId => text().nullable()();
   IntColumn get totalAmount => integer().withDefault(const Constant(0))();
   IntColumn get paidAmount => integer().withDefault(const Constant(0))();
   IntColumn get changeAmount => integer().withDefault(const Constant(0))();
@@ -77,6 +77,9 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
+          await customStatement(
+            'CREATE UNIQUE INDEX IF NOT EXISTS transactions_request_id_unique ON transactions (request_id)',
+          );
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -93,6 +96,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 5) {
             await m.addColumn(transactions, transactions.requestId);
+            await customStatement(
+              'CREATE UNIQUE INDEX IF NOT EXISTS transactions_request_id_unique ON transactions (request_id)',
+            );
           }
         },
         beforeOpen: (details) async {
