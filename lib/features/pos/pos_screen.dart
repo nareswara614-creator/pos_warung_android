@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../db/app_database.dart';
@@ -79,50 +80,73 @@ class _PosScreenState extends State<PosScreen> {
     });
   }
 
-  Future<void> _openScanner() async {
+  Future<void> _openBarcodeScanner() async {
     final result = await Navigator.of(context).push<ScanResult>(
       MaterialPageRoute(
-        builder: (_) => VisionScanScreen(
-          db: widget.db,
-          visionService: widget.visionService,
-          storeId: widget.storeId,
+        builder: (_) => const VisionScanScreen(allowPhotoCapture: false),
+      ),
+    );
+
+    if (!mounted || result?.barcode == null || result!.barcode!.isEmpty) return;
+    final code = result.barcode!.trim();
+    await _loadProducts();
+    if (!mounted) return;
+
+    final matches = _products.where((p) => (p.barcode ?? '').trim() == code).toList();
+    if (matches.isNotEmpty) {
+      _addToCart(matches.first);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Barcode ditemukan: ${matches.first.name}')),
+      );
+    } else {
+      _searchCtrl.text = code;
+      setState(() => _query = code);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Barcode belum terdaftar.')),
+      );
+    }
+  }
+
+  Future<void> _openAiScanner() async {
+    final result = await Navigator.of(context).push<ScanResult>(
+      MaterialPageRoute(
+        builder: (_) => const VisionScanScreen(
+          allowPhotoCapture: false,
+          photoOnly: true,
+          persistPhoto: false,
         ),
       ),
     );
 
-    if (!mounted || result == null) return;
-    await _loadProducts();
+    final photoPath = result?.photoPath;
+    if (!mounted || photoPath == null || photoPath.isEmpty) return;
 
-    if (result.barcode != null && result.barcode!.isNotEmpty) {
-      final code = result.barcode!.trim();
-      final matches = _products.where((p) => (p.barcode ?? '').trim() == code).toList();
-      if (matches.isNotEmpty) {
-        _addToCart(matches.first);
-        if (mounted) {
+    try {
+      final service = widget.visionService ?? AiVisionService(db: widget.db);
+      final matched = await service.matchProductByPhoto(photoPath, storeId: widget.storeId);
+      if (!mounted) return;
+
+      if (matched != null) {
+        await _loadProducts();
+        if (!mounted) return;
+        final current = _products.where((p) => p.id == matched.id).firstOrNull;
+        if (current != null) {
+          _addToCart(current);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Ditambahkan: ${matches.first.name}')),
+            SnackBar(content: Text('Hasil scan: ${current.name}')),
           );
         }
       } else {
-        _searchCtrl.text = code;
-        setState(() => _query = code);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Barang belum cocok. Coba foto ulang atau cari secara manual.')),
+        );
       }
-      return;
-    }
-
-    if (result.photoPath != null && result.photoPath!.isNotEmpty) {
-      final service = widget.visionService ?? AiVisionService(db: widget.db);
-      final matched = await service.matchProductByPhoto(result.photoPath!, storeId: widget.storeId);
-      if (!mounted) return;
-      if (matched != null) {
-        _addToCart(matched);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('AI mengenali: ${matched.name}')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Barang belum cocok dengan foto tersimpan di menu Barang.')),
-        );
+    } finally {
+      try {
+        final file = File(photoPath);
+        if (await file.exists()) await file.delete();
+      } catch (_) {
+        // File sementara boleh dibersihkan oleh sistem jika sudah tidak tersedia.
       }
     }
   }
@@ -292,10 +316,17 @@ class _PosScreenState extends State<PosScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: _openScanner,
-                icon: const Icon(Icons.camera_alt),
-                label: const Text('Scan'),
+              const SizedBox(width: 4),
+              IconButton.filledTonal(
+                tooltip: 'Scan AI barang',
+                onPressed: _openAiScanner,
+                icon: const Icon(Icons.auto_awesome),
+              ),
+              const SizedBox(width: 2),
+              IconButton.filledTonal(
+                tooltip: 'Scan barcode',
+                onPressed: _openBarcodeScanner,
+                icon: const Icon(Icons.qr_code_scanner),
               ),
             ],
           ),
