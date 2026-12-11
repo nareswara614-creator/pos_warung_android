@@ -76,7 +76,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
 
   Future<void> _capturePhoto() async {
     // Hentikan stream scanner sebelum membuka kamera dari image_picker.
-    await _controller.stop();
+    if (!widget.photoOnly) await _controller.stop();
     try {
       final photo = await _picker.pickImage(
         source: ImageSource.camera,
