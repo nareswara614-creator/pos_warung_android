@@ -14,8 +14,9 @@ import 'lan_pos_client.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppDatabase db;
+  final bool lanClientMode;
 
-  const SettingsScreen({super.key, required this.db});
+  const SettingsScreen({super.key, required this.db, this.lanClientMode = false});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -222,7 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _lanServer = LanPosServer(widget.db);
-    _loadStorage();
+    if (!widget.lanClientMode) _loadStorage();
     _loadLanClientConfig();
   }
 
@@ -238,96 +239,98 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final lowStorage = _availableBytes > 0 && _availableBytes < 1024 * 1024 * 1024;
     return RefreshIndicator(
-      onRefresh: _loadStorage,
+      onRefresh: widget.lanClientMode ? _loadLanClientConfig : _loadStorage,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Penyimpanan & Backup',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          if (_loading)
-            const Center(child: CircularProgressIndicator())
-          else ...[
-            Card(
+          if (widget.lanClientMode) ...[
+            const Text('Perangkat Kasir Jaringan', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    _storageRow('Database POS', _size(_databaseBytes), Icons.storage),
-                    const Divider(),
-                    _storageRow('Foto produk', _size(_photoBytes), Icons.image_outlined),
-                    const Divider(),
-                    _storageRow('Backup lokal', _size(_backupBytes), Icons.backup_outlined),
-                    const Divider(),
-                    _storageRow(
-                      'Ruang kosong internal',
-                      _availableBytes == 0 ? 'Tidak tersedia' : _size(_availableBytes),
-                      Icons.phone_android,
-                    ),
-                  ],
-                ),
+                padding: EdgeInsets.all(14),
+                child: Text('HP ini terhubung sebagai kasir. Data barang, stok, dan transaksi tersimpan di HP utama. Backup dan pengelolaan barang dilakukan dari HP utama.'),
               ),
             ),
-            if (lowStorage)
-              const Card(
-                color: Color(0xFFFFF3E0),
+          ] else ...[
+            const Text('Penyimpanan & Backup', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            if (_loading)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text(
-                    'Peringatan: ruang kosong internal kurang dari 1 GB. Hapus file pribadi yang tidak diperlukan atau pindahkan backup ke penyimpanan lain.',
-                  ),
-                ),
-              ),
-          ],
-          const SizedBox(height: 20),
-          const Text('Server Lokal Multi-HP', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
                     children: [
-                      Icon(Icons.wifi, color: _serverRunning ? Colors.green : Colors.grey),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(_serverRunning ? 'Server aktif' : 'Server tidak aktif', style: const TextStyle(fontWeight: FontWeight.bold))),
+                      _storageRow('Database POS', _size(_databaseBytes), Icons.storage),
+                      const Divider(),
+                      _storageRow('Foto produk', _size(_photoBytes), Icons.image_outlined),
+                      const Divider(),
+                      _storageRow('Backup lokal', _size(_backupBytes), Icons.backup_outlined),
+                      const Divider(),
+                      _storageRow('Ruang kosong internal', _availableBytes == 0 ? 'Tidak tersedia' : _size(_availableBytes), Icons.phone_android),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  const Text('Nyalakan hanya saat HP kasir lain akan terhubung. Semua HP harus memakai Wi-Fi atau hotspot yang sama.', style: TextStyle(fontSize: 12)),
-                  const SizedBox(height: 10),
-                  if (_serverRunning) ...[
-                    if (_serverAddresses.isEmpty)
-                      const Text('Alamat jaringan belum terdeteksi. Pastikan Wi-Fi/hotspot aktif lalu coba mulai ulang server.')
-                    else
-                      ..._serverAddresses.map((ip) => SelectableText('Alamat server: http://$ip:8765')),
-                    const SizedBox(height: 8),
-                    const Text('Kode akses perangkat kasir:', style: TextStyle(fontWeight: FontWeight.w600)),
-                    SelectableText(_serverToken ?? '', style: const TextStyle(fontSize: 12)),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: _serverToken == null ? null : () => Clipboard.setData(ClipboardData(text: _serverToken!)),
-                        icon: const Icon(Icons.copy),
-                        label: const Text('Salin kode akses'),
-                      ),
-                    ),
-                    const Text('Jangan bagikan kode ini ke orang di luar jaringan warung. Matikan server setelah selesai dipakai.', style: TextStyle(fontSize: 11, color: Colors.deepOrange)),
-                  ],
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: _serverBusy ? null : (_serverRunning ? _stopLanServer : _startLanServer),
-                    icon: Icon(_serverRunning ? Icons.stop_circle_outlined : Icons.play_circle_outline),
-                    label: Text(_serverBusy ? 'Memproses...' : (_serverRunning ? 'Matikan server' : 'Nyalakan server')),
+                ),
+              ),
+              if (lowStorage)
+                const Card(
+                  color: Color(0xFFFFF3E0),
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('Peringatan: ruang kosong internal kurang dari 1 GB. Hapus file pribadi yang tidak diperlukan atau pindahkan backup ke penyimpanan lain.'),
                   ),
-                ],
+                ),
+            ],
+            const SizedBox(height: 20),
+            const Text('Server Lokal Multi-HP', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.wifi, color: _serverRunning ? Colors.green : Colors.grey),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_serverRunning ? 'Server aktif' : 'Server tidak aktif', style: const TextStyle(fontWeight: FontWeight.bold))),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text('Nyalakan hanya saat HP kasir lain akan terhubung. Semua HP harus memakai Wi-Fi atau hotspot yang sama.', style: TextStyle(fontSize: 12)),
+                    const SizedBox(height: 10),
+                    if (_serverRunning) ...[
+                      if (_serverAddresses.isEmpty)
+                        const Text('Alamat jaringan belum terdeteksi. Pastikan Wi-Fi/hotspot aktif lalu coba mulai ulang server.')
+                      else
+                        ..._serverAddresses.map((ip) => SelectableText('Alamat server: http://$ip:8765')),
+                      const SizedBox(height: 8),
+                      const Text('Kode akses perangkat kasir:', style: TextStyle(fontWeight: FontWeight.w600)),
+                      SelectableText(_serverToken ?? '', style: const TextStyle(fontSize: 12)),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: _serverToken == null ? null : () => Clipboard.setData(ClipboardData(text: _serverToken!)),
+                          icon: const Icon(Icons.copy),
+                          label: const Text('Salin kode akses'),
+                        ),
+                      ),
+                      const Text('Jangan bagikan kode ini ke orang di luar jaringan warung. Matikan server setelah selesai dipakai.', style: TextStyle(fontSize: 11, color: Colors.deepOrange)),
+                    ],
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: _serverBusy ? null : (_serverRunning ? _stopLanServer : _startLanServer),
+                      icon: Icon(_serverRunning ? Icons.stop_circle_outlined : Icons.play_circle_outline),
+                      label: Text(_serverBusy ? 'Memproses...' : (_serverRunning ? 'Matikan server' : 'Nyalakan server')),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: 16),
           const Text('Hubungkan HP Kasir', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
@@ -369,28 +372,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _working ? null : _createAndShareBackup,
-            icon: const Icon(Icons.cloud_upload_outlined),
-            label: const Text('Backup / Simpan ke Google Drive'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _working ? null : _restoreBackup,
-            icon: const Icon(Icons.settings_backup_restore),
-            label: const Text('Pulihkan dari file backup'),
-          ),
-          if (_working)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+          if (!widget.lanClientMode) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _working ? null : _createAndShareBackup,
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('Backup / Simpan ke Google Drive'),
             ),
-          const SizedBox(height: 12),
-          Text(
-            'Backup dibuat dari database aktif. Saat tombol backup ditekan, pilih Google Drive pada menu berbagi Android untuk menyimpan salinannya.',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
-          ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _working ? null : _restoreBackup,
+              icon: const Icon(Icons.settings_backup_restore),
+              label: const Text('Pulihkan dari file backup'),
+            ),
+            if (_working)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            const SizedBox(height: 12),
+            Text(
+              'Backup dibuat dari database aktif. Saat tombol backup ditekan, pilih Google Drive pada menu berbagi Android untuk menyimpan salinannya.',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            ),
+          ],
         ],
       ),
     );
