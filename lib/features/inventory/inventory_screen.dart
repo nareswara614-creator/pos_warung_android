@@ -95,6 +95,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
     final priceCtrl = TextEditingController(text: (existing?.sellPrice ?? 0).toString());
+    final costPriceCtrl = TextEditingController(text: (existing?.costPrice ?? 0).toString());
     final stockCtrl = TextEditingController(text: (existing?.stock ?? 0).toString());
     String? photoPath = existing?.photoPath;
 
@@ -140,6 +141,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   decoration: const InputDecoration(labelText: 'Harga Jual (Rp)'),
                 ),
                 TextField(
+                  controller: costPriceCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Harga Modal (Rp)'),
+                ),
+                TextField(
                   controller: stockCtrl,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Stok'),
@@ -176,7 +182,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
                 final price = int.tryParse(priceCtrl.text) ?? 0;
+                final costPrice = int.tryParse(costPriceCtrl.text) ?? 0;
                 final stock = int.tryParse(stockCtrl.text) ?? 0;
+                if (price < 0 || costPrice < 0 || stock < 0) return;
                 final code = barcodeCtrl.text.trim().isEmpty ? null : barcodeCtrl.text.trim();
 
                 if (existing == null) {
@@ -187,6 +195,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           barcode: Value(code),
                           photoPath: Value(photoPath),
                           sellPrice: Value(price),
+                          costPrice: Value(costPrice),
                           stock: Value(stock),
                         ),
                       );
@@ -199,6 +208,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       barcode: Value(code),
                       photoPath: Value(photoPath),
                       sellPrice: Value(price),
+                      costPrice: Value(costPrice),
                       stock: Value(stock),
                       updatedAt: Value(DateTime.now()),
                     ),
@@ -234,7 +244,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     )
                   : const Icon(Icons.inventory_2_outlined),
               title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('Stok: ${p.stock}${p.barcode != null ? ' • ${p.barcode}' : ''}'),
+              subtitle: Text('Stok: ${p.stock} • Modal: ${_rupiah.format(p.costPrice)}${p.barcode != null ? ' • ${p.barcode}' : ''}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
