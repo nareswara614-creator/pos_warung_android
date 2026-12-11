@@ -185,7 +185,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
                     color: Colors.black.withValues(alpha: 0.72),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Text(
+                  child: Text(
                     widget.mode == VisionScanMode.barcode
                         ? 'Arahkan kamera ke barcode barang.'
                         : widget.mode == VisionScanMode.aiLookup
