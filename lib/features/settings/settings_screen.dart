@@ -175,7 +175,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _clientTokenCtrl.clear();
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mode kasir jaringan dinonaktifkan.')),
+        const SnackBar(content: Text('Pengaturan koneksi dihapus. Tutup lalu buka ulang aplikasi untuk kembali ke mode lokal.')),
       );
     }
   }
