@@ -57,7 +57,9 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   void _finishWith(ScanResult result) {
     if (_isPopped) return;
     _isPopped = true;
-    _controller.stop();
+    if (widget.mode == VisionScanMode.barcode || widget.mode == VisionScanMode.combined) {
+      _controller.stop();
+    }
     if (mounted) {
       Navigator.of(context).pop<ScanResult>(result);
     }
@@ -75,8 +77,8 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   }
 
   Future<void> _capturePhoto() async {
-    // Hentikan stream scanner sebelum membuka kamera dari image_picker.
-    await _controller.stop();
+    // Hentikan stream hanya pada mode gabungan yang menampilkan scanner.
+    if (widget.mode == VisionScanMode.combined) await _controller.stop();
     try {
       final photo = await _picker.pickImage(
         source: ImageSource.camera,
@@ -85,7 +87,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
       );
       if (!mounted) return;
       if (photo == null) {
-        await _controller.start();
+        if (widget.mode == VisionScanMode.combined) await _controller.start();
         return;
       }
 
@@ -107,7 +109,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal mengambil foto: $error')),
         );
-        await _controller.start();
+        if (widget.mode == VisionScanMode.combined) await _controller.start();
       }
     }
   }
@@ -125,12 +127,12 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
       appBar: AppBar(
         title: Text(widget.mode == VisionScanMode.barcode ? 'Scan Barcode' : widget.mode == VisionScanMode.aiLookup ? 'Scan AI Barang' : widget.mode == VisionScanMode.productPhoto ? 'Foto Produk' : 'Scan Barcode / AI Kamera'),
         actions: [
-          IconButton(
+          if (widget.mode == VisionScanMode.barcode || widget.mode == VisionScanMode.combined) IconButton(
             tooltip: 'Flash',
             icon: Icon(_torchOn ? Icons.flash_on : Icons.flash_off),
             onPressed: _toggleTorch,
           ),
-          IconButton(
+          if (widget.mode == VisionScanMode.barcode || widget.mode == VisionScanMode.combined) IconButton(
             tooltip: 'Ganti Kamera',
             icon: const Icon(Icons.cameraswitch),
             onPressed: () => _controller.switchCamera(),
