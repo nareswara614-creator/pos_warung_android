@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../db/app_database.dart';
 
@@ -49,20 +50,65 @@ class LanPosClient {
       }
       final data = jsonDecode(body) as Map<String, dynamic>;
       final rows = data['products'] as List<dynamic>;
-      return rows.map((raw) {
+      final documents = await getApplicationDocumentsDirectory();
+      final photoDirectory = Directory('${documents.path}/lan_product_photos');
+      await photoDirectory.create(recursive: true);
+      final products = <Product>[];
+      for (final raw in rows) {
         final item = raw as Map<String, dynamic>;
-        return Product(
-          id: item['id'] as int,
+        final id = item['id'] as int;
+        final updatedAt = DateTime.parse(item['updatedAt'] as String);
+        String? photoPath;
+        if (item['hasPhoto'] == true) {
+          photoPath = await _downloadPhoto(config, id, updatedAt, photoDirectory);
+        }
+        products.add(Product(
+          id: id,
           storeId: 'store_01',
           barcode: item['barcode'] as String?,
-          photoPath: null,
+          photoPath: photoPath,
           name: item['name'] as String,
           sellPrice: item['sellPrice'] as int,
           costPrice: item['costPrice'] as int,
           stock: item['stock'] as int,
-          updatedAt: DateTime.parse(item['updatedAt'] as String),
-        );
-      }).toList();
+          updatedAt: updatedAt,
+        ));
+      }
+      return products;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<String?> _downloadPhoto(
+    Map<String, String> config,
+    int productId,
+    DateTime updatedAt,
+    Directory directory,
+  ) async {
+    final stamp = updatedAt.millisecondsSinceEpoch;
+    final file = File('${directory.path}/product_${productId}_$stamp.bin');
+    if (await file.exists() && await file.length() > 0) return file.path;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final request = await client.getUrl(Uri.parse('${config['url']}/v1/products/$productId/photo'));
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config['token']}');
+      final response = await request.close().timeout(const Duration(seconds: 8));
+      if (response.statusCode != HttpStatus.ok || (response.contentLength > 5 * 1024 * 1024)) {
+        await response.drain<void>();
+        return null;
+      }
+      final bytes = await response.fold<List<int>>(<int>[], (all, chunk) => all..addAll(chunk));
+      if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) return null;
+      await file.writeAsBytes(bytes, flush: true);
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is File && entity.path.startsWith('${directory.path}/product_${productId}_') && entity.path != file.path) {
+          try { await entity.delete(); } catch (_) {}
+        }
+      }
+      return file.path;
+    } catch (_) {
+      return null;
     } finally {
       client.close(force: true);
     }
