@@ -39,6 +39,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (mounted) setState(() => _items = rows);
   }
 
+  Future<void> _deletePhotoIfUnused(String? photoPath) async {
+    if (photoPath == null || photoPath.isEmpty) return;
+    final references = await (widget.db.select(widget.db.products)
+          ..where((p) => p.photoPath.equals(photoPath)))
+        .get();
+    if (references.isEmpty) {
+      final file = File(photoPath);
+      if (await file.exists()) await file.delete();
+    }
+  }
+
   Future<void> _deleteProduct(Product product) async {
     final linkedItems = await (widget.db.select(widget.db.transactionItems)
           ..where((item) => item.productId.equals(product.id)))
@@ -88,6 +99,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     await (widget.db.delete(widget.db.products)
           ..where((p) => p.id.equals(product.id)))
         .go();
+    await _deletePhotoIfUnused(product.photoPath);
     await _load();
   }
 
@@ -355,6 +367,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       updatedAt: Value(DateTime.now()),
                     ),
                   );
+                }
+                if (existing != null && existing.photoPath != photoPath) {
+                  await _deletePhotoIfUnused(existing.photoPath);
                 }
                 if (ctx.mounted) Navigator.pop(ctx);
                 await _load();
