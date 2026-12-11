@@ -24,6 +24,7 @@ class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get storeId => text().withDefault(const Constant('store_01'))();
   TextColumn get invoiceCode => text()();
+  TextColumn get requestId => text().nullable().unique()();
   IntColumn get totalAmount => integer().withDefault(const Constant(0))();
   IntColumn get paidAmount => integer().withDefault(const Constant(0))();
   IntColumn get changeAmount => integer().withDefault(const Constant(0))();
@@ -70,7 +71,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openDefaultConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -89,6 +90,9 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(transactions, transactions.status);
             await m.addColumn(transactions, transactions.voidReason);
             await m.addColumn(transactions, transactions.voidedAt);
+          }
+          if (from < 5) {
+            await m.addColumn(transactions, transactions.requestId);
           }
         },
         beforeOpen: (details) async {
