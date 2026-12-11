@@ -20,6 +20,8 @@ class VisionScanScreen extends StatefulWidget {
   final AiVisionService? visionService;
   final String? storeId;
   final bool allowPhotoCapture;
+  final bool photoOnly;
+  final bool persistPhoto;
 
   const VisionScanScreen({
     super.key,
@@ -27,6 +29,8 @@ class VisionScanScreen extends StatefulWidget {
     this.visionService,
     this.storeId,
     this.allowPhotoCapture = true,
+    this.photoOnly = false,
+    this.persistPhoto = true,
   });
 
   @override
@@ -60,7 +64,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (_isPopped) return;
+    if (_isPopped || widget.photoOnly) return;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue?.trim();
       if (raw != null && raw.isNotEmpty) {
@@ -81,7 +85,17 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
       );
       if (!mounted) return;
       if (photo == null) {
-        await _controller.start();
+        if (widget.photoOnly) {
+          if (mounted) Navigator.of(context).pop<ScanResult>();
+        } else {
+          await _controller.start();
+        }
+        return;
+      }
+
+      // Untuk scan kasir, gunakan file sementara agar foto tidak menumpuk di penyimpanan produk.
+      if (!widget.persistPhoto) {
+        if (mounted) _finishWith(ScanResult(photoPath: photo.path));
         return;
       }
 
@@ -101,7 +115,11 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal mengambil foto: $error')),
         );
-        await _controller.start();
+        if (widget.photoOnly) {
+          Navigator.of(context).pop<ScanResult>();
+        } else {
+          await _controller.start();
+        }
       }
     }
   }
@@ -117,7 +135,7 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Scan Barcode / AI Kamera'),
+        title: Text(widget.photoOnly ? 'Scan AI Barang' : (widget.allowPhotoCapture ? 'Scan Barcode / AI Kamera' : 'Scan Barcode')),
         actions: [
           IconButton(
             tooltip: 'Flash',
@@ -131,7 +149,9 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
           ),
         ],
       ),
-      body: Stack(
+      body: widget.photoOnly
+          ? const Center(child: CircularProgressIndicator())
+          : Stack(
         fit: StackFit.expand,
         children: [
           MobileScanner(
