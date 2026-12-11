@@ -27,6 +27,10 @@ class Transactions extends Table {
   IntColumn get totalAmount => integer().withDefault(const Constant(0))();
   IntColumn get paidAmount => integer().withDefault(const Constant(0))();
   IntColumn get changeAmount => integer().withDefault(const Constant(0))();
+  IntColumn get discountAmount => integer().withDefault(const Constant(0))();
+  TextColumn get status => text().withDefault(const Constant('completed'))();
+  TextColumn get voidReason => text().nullable()();
+  DateTimeColumn get voidedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -66,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openDefaultConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,6 +83,12 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 3) {
             await m.createTable(stockMovements);
+          }
+          if (from < 4) {
+            await m.addColumn(transactions, transactions.discountAmount);
+            await m.addColumn(transactions, transactions.status);
+            await m.addColumn(transactions, transactions.voidReason);
+            await m.addColumn(transactions, transactions.voidedAt);
           }
         },
         beforeOpen: (details) async {
