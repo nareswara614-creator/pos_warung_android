@@ -95,6 +95,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
     final priceCtrl = TextEditingController(text: (existing?.sellPrice ?? 0).toString());
+    final costCtrl = TextEditingController(text: (existing?.costPrice ?? 0).toString());
     final stockCtrl = TextEditingController(text: (existing?.stock ?? 0).toString());
     String? photoPath = existing?.photoPath;
 
@@ -140,6 +141,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   decoration: const InputDecoration(labelText: 'Harga Jual (Rp)'),
                 ),
                 TextField(
+                  controller: costCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Harga Modal (Rp)'),
+                ),
+                TextField(
                   controller: stockCtrl,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Stok'),
@@ -176,6 +182,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
                 final price = int.tryParse(priceCtrl.text) ?? 0;
+                final cost = int.tryParse(costCtrl.text) ?? 0;
                 final stock = int.tryParse(stockCtrl.text) ?? 0;
                 final code = barcodeCtrl.text.trim().isEmpty ? null : barcodeCtrl.text.trim();
 
@@ -187,6 +194,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           barcode: Value(code),
                           photoPath: Value(photoPath),
                           sellPrice: Value(price),
+                          costPrice: Value(cost),
                           stock: Value(stock),
                         ),
                       );
@@ -199,6 +207,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       barcode: Value(code),
                       photoPath: Value(photoPath),
                       sellPrice: Value(price),
+                      costPrice: Value(cost),
                       stock: Value(stock),
                       updatedAt: Value(DateTime.now()),
                     ),
