@@ -27,6 +27,8 @@ class Transactions extends Table {
   IntColumn get totalAmount => integer().withDefault(const Constant(0))();
   IntColumn get paidAmount => integer().withDefault(const Constant(0))();
   IntColumn get changeAmount => integer().withDefault(const Constant(0))();
+  IntColumn get discountAmount => integer().withDefault(const Constant(0))();
+  BoolColumn get isCancelled => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
@@ -38,6 +40,7 @@ class TransactionItems extends Table {
   TextColumn get productName => text()();
   IntColumn get qty => integer().withDefault(const Constant(1))();
   IntColumn get unitPrice => integer().withDefault(const Constant(0))();
+  IntColumn get costPrice => integer().withDefault(const Constant(0))();
   IntColumn get subtotal => integer().withDefault(const Constant(0))();
 }
 
@@ -62,7 +65,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openDefaultConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,6 +73,11 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.createTable(stockMovements);
+          }
+          if (from < 3) {
+            await m.addColumn(transactions, transactions.discountAmount);
+            await m.addColumn(transactions, transactions.isCancelled);
+            await m.addColumn(transactionItems, transactionItems.costPrice);
           }
         },
       );
