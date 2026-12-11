@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../db/app_database.dart';
 import '../vision/ai_vision_service.dart';
 import '../vision/vision_scan_screen.dart';
+import '../settings/lan_pos_client.dart';
 
 class _CartItem {
   final Product product;
@@ -40,6 +41,8 @@ class _PosScreenState extends State<PosScreen> {
   String _query = '';
   bool _savingTransaction = false;
   String? _pendingRequestId;
+  final LanPosClient _lanClient = LanPosClient();
+  bool _remoteMode = false;
 
   @override
   void initState() {
@@ -54,13 +57,28 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> _loadProducts() async {
+    final config = await _lanClient.loadConfig();
+    if (config != null) {
+      if (mounted) setState(() => _remoteMode = true);
+      try {
+        final list = await _lanClient.fetchProducts();
+        if (mounted) setState(() => _products = list);
+      } catch (error) {
+        if (mounted) {
+          setState(() => _products = []);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Tidak dapat memuat data HP utama: $error')),
+          );
+        }
+      }
+      return;
+    }
+    if (mounted) setState(() => _remoteMode = false);
     final list = await (widget.db.select(widget.db.products)
           ..where((p) => p.storeId.equals(widget.storeId))
           ..orderBy([(p) => OrderingTerm.asc(p.name)]))
         .get();
-    if (mounted) {
-      setState(() => _products = list);
-    }
+    if (mounted) setState(() => _products = list);
   }
 
   void _addToCart(Product product) {
@@ -111,6 +129,12 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> _openAiScanner() async {
+    if (_remoteMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Scan AI jaringan akan aktif setelah foto katalog tersinkron dari HP utama. Gunakan barcode sementara.')),
+      );
+      return;
+    }
     final result = await Navigator.of(context).push<ScanResult>(
       MaterialPageRoute(
         builder: (_) => const VisionScanScreen(
@@ -271,6 +295,25 @@ class _PosScreenState extends State<PosScreen> {
     final items = _cart.values.toList();
     final total = _totalAmount - discount;
 
+    if (_remoteMode) {
+      final result = await _lanClient.submitTransaction(
+        requestId: requestId,
+        paid: paid,
+        discount: discount,
+        deviceId: 'kasir_android',
+        items: items.map((item) => {'productId': item.product.id, 'qty': item.qty}).toList(),
+      );
+      if (mounted) setState(() => _cart.clear());
+      await _loadProducts();
+      _pendingRequestId = null;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Transaksi ${result['invoice']} tersimpan di HP utama')),
+        );
+      }
+      return;
+    }
+
     final existing = await (widget.db.select(widget.db.transactions)
           ..where((t) => t.requestId.equals(requestId)))
         .getSingleOrNull();
@@ -380,8 +423,8 @@ class _PosScreenState extends State<PosScreen> {
               const SizedBox(width: 8),
               const SizedBox(width: 4),
               IconButton.filledTonal(
-                tooltip: 'Scan AI barang',
-                onPressed: _openAiScanner,
+                tooltip: _remoteMode ? 'Scan AI belum tersedia untuk kasir jaringan' : 'Scan AI barang',
+                onPressed: _remoteMode ? null : _openAiScanner,
                 icon: const Icon(Icons.auto_awesome),
               ),
               const SizedBox(width: 2),
@@ -393,6 +436,11 @@ class _PosScreenState extends State<PosScreen> {
             ],
           ),
         ),
+        if (_remoteMode)
+          const Padding(
+            padding: EdgeInsets.only(left: 12, right: 12, bottom: 4),
+            child: Row(children: [Icon(Icons.wifi, size: 15, color: Colors.green), SizedBox(width: 5), Text('Terhubung ke database HP utama', style: TextStyle(fontSize: 11, color: Colors.green))]),
+          ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _loadProducts,
