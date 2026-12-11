@@ -317,6 +317,17 @@ class _PosScreenState extends State<PosScreen> {
         await (widget.db.update(widget.db.products)
               ..where((p) => p.id.equals(item.product.id)))
             .write(ProductsCompanion(stock: Value(nextStock)));
+        await widget.db.into(widget.db.stockMovements).insert(
+          StockMovementsCompanion.insert(
+            storeId: Value(widget.storeId),
+            productId: currentProduct.id,
+            productName: currentProduct.name,
+            qtyDelta: -item.qty,
+            stockBefore: currentProduct.stock,
+            stockAfter: nextStock,
+            reason: 'Penjualan $invoice',
+          ),
+        );
       }
     });
 
