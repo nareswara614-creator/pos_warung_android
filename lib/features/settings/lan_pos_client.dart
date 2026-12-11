@@ -60,7 +60,7 @@ class LanPosClient {
         final updatedAt = DateTime.parse(item['updatedAt'] as String);
         String? photoPath;
         if (item['hasPhoto'] == true) {
-          photoPath = await _downloadPhoto(config, id, updatedAt, photoDirectory);
+          photoPath = await _downloadPhoto(config, id, (item['photoStamp'] as int?) ?? updatedAt.millisecondsSinceEpoch, photoDirectory);
         }
         products.add(Product(
           id: id,
@@ -83,11 +83,10 @@ class LanPosClient {
   Future<String?> _downloadPhoto(
     Map<String, String> config,
     int productId,
-    DateTime updatedAt,
+    int photoStamp,
     Directory directory,
   ) async {
-    final stamp = updatedAt.millisecondsSinceEpoch;
-    final file = File('${directory.path}/product_${productId}_$stamp.bin');
+    final file = File('${directory.path}/product_${productId}_$photoStamp.bin');
     if (await file.exists() && await file.length() > 0) return file.path;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
