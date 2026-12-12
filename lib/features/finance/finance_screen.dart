@@ -330,6 +330,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
               _metric('Kas keluar tercatat', _money.format(paidOut), Icons.north_east, Colors.orange),
               _metric('Sisa piutang', _money.format(receivableBalance), Icons.people_alt_outlined, Colors.blue),
               _metric('Sisa utang pemasok', _money.format(payableBalance), Icons.store_outlined, Colors.deepOrange),
+              _metric('Saldo kas bersih', _money.format(paidIn - paidOut), Icons.account_balance, Colors.teal),
             ]),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [
