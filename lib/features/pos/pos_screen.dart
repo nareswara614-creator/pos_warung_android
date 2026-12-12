@@ -6,6 +6,7 @@ import '../../db/app_database.dart';
 import '../vision/ai_vision_service.dart';
 import '../vision/vision_scan_screen.dart';
 import '../settings/lan_pos_client.dart';
+import '../settings/receipt_printer_service.dart';
 
 class _CartItem {
   final Product product;
@@ -358,6 +359,12 @@ class _PosScreenState extends State<PosScreen> {
         deviceId: 'kasir_android',
         items: items.map((item) => {'productId': item.product.id, 'qty': item.qty}).toList(),
       );
+      await _printReceiptSafely(
+        invoice: (result['invoice'] ?? invoice).toString(),
+        items: items.map((item) => {'name': item.product.name, 'qty': item.qty, 'price': item.product.sellPrice, 'subtotal': item.subtotal}).toList(),
+        subtotal: _totalAmount, discount: discount, total: total, paid: paid,
+        change: result['change'] as int? ?? change, paymentMethod: paymentMethod,
+      );
       if (mounted) setState(() => _cart.clear());
       await _loadProducts();
       _pendingRequestId = null;
@@ -435,6 +442,12 @@ class _PosScreenState extends State<PosScreen> {
       amount: total, referenceType: const Value('transaction'), referenceId: Value(trxId),
     ));
 
+    await _printReceiptSafely(
+      invoice: invoice,
+      items: items.map((item) => {'name': item.product.name, 'qty': item.qty, 'price': item.product.sellPrice, 'subtotal': item.subtotal}).toList(),
+      subtotal: _totalAmount, discount: discount, total: total, paid: paid,
+      change: change, paymentMethod: paymentMethod,
+    );
     setState(() => _cart.clear());
     await _loadProducts();
     _pendingRequestId = null;
@@ -442,6 +455,35 @@ class _PosScreenState extends State<PosScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Transaksi $invoice tersimpan')),
+      );
+    }
+  }
+
+  Future<void> _printReceiptSafely({
+    required String invoice,
+    required List<Map<String, dynamic>> items,
+    required int subtotal,
+    required int discount,
+    required int total,
+    required int paid,
+    required int change,
+    required String paymentMethod,
+  }) async {
+    final error = await ReceiptPrinterService(widget.db, deviceId: _remoteMode ? 'cashier' : 'main').printReceipt(
+      storeId: widget.storeId,
+      fallbackStoreName: widget.storeName,
+      invoice: invoice,
+      items: items,
+      subtotal: subtotal,
+      discount: discount,
+      total: total,
+      paid: paid,
+      change: change,
+      paymentMethod: paymentMethod,
+    );
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Transaksi tersimpan, tetapi cetak struk gagal: $error. Struk dapat dicetak ulang dari riwayat.')),
       );
     }
   }
