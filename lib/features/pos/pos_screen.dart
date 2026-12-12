@@ -439,6 +439,7 @@ class _PosScreenState extends State<PosScreen> {
             stockBefore: currentProduct.stock,
             stockAfter: nextStock,
             reason: 'Penjualan $invoice',
+            requestId: Value('$requestId:stock:${currentProduct.id}'),
           ),
         );
       }
@@ -446,12 +447,14 @@ class _PosScreenState extends State<PosScreen> {
         await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
           storeId: Value(widget.storeId), movementType: 'in', category: 'Penjualan - $paymentMethod',
           amount: paid >= total ? total : paid, referenceType: const Value('transaction'), referenceId: Value(trxId),
+          requestId: Value('$requestId:cash'),
         ));
       }
       if (paid < total) {
         await widget.db.into(widget.db.receivables).insert(ReceivablesCompanion.insert(
           storeId: Value(widget.storeId), transactionId: Value(trxId),
           invoiceCode: invoice, originalAmount: total - paid,
+          requestId: Value('$requestId:receivable'),
           dueDate: Value(DateTime.now().add(const Duration(days: 30))),
         ));
       }
