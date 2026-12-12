@@ -6,7 +6,7 @@ import 'package:pos_warung_android/db/app_database.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('schema v8 creates accounting, printer and sales return tables', () async {
+  test('schema v9 creates accounting, printer, sales return and sync identity columns', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
 
@@ -14,7 +14,7 @@ void main() {
       ProductsCompanion.insert(name: 'Air Mineral', stock: const Value(4), costPrice: const Value(2000)),
     );
     final supplierId = await db.into(db.suppliers).insert(
-      SuppliersCompanion.insert(name: 'Pemasok Utama'),
+      SuppliersCompanion.insert(name: 'Pemasok Utama', requestId: const Value('supplier-test')),
     );
     final purchaseId = await db.into(db.purchases).insert(
       PurchasesCompanion.insert(supplierId: Value(supplierId), totalAmount: const Value(10000)),
@@ -23,7 +23,18 @@ void main() {
       purchaseId: purchaseId, productId: productId, productName: 'Air Mineral',
       qty: 5, unitCost: 2000, subtotal: 10000,
     ));
-    await db.into(db.expenses).insert(ExpensesCompanion.insert(category: 'Listrik', amount: 50000));
+    await db.into(db.expenses).insert(ExpensesCompanion.insert(category: 'Listrik', amount: 50000, requestId: const Value('expense-test')));
+    final customerId = await db.into(db.customers).insert(
+      CustomersCompanion.insert(name: 'Pelanggan', requestId: const Value('customer-test')),
+    );
+    await db.into(db.receivables).insert(ReceivablesCompanion.insert(
+      customerId: Value(customerId), invoiceCode: 'PIUTANG-TEST', originalAmount: 25000,
+      requestId: const Value('receivable-test'),
+    ));
+    await db.into(db.stockMovements).insert(StockMovementsCompanion.insert(
+      productId: productId, productName: 'Air Mineral', qtyDelta: 1, stockBefore: 4,
+      stockAfter: 5, reason: 'Tes', requestId: const Value('stock-test'),
+    ));
     await db.into(db.storeProfiles).insert(StoreProfilesCompanion.insert(storeId: 'store_01'));
     await db.into(db.printerSettings).insert(PrinterSettingsCompanion.insert(deviceId: 'main'));
     final transactionId = await db.into(db.transactions).insert(
@@ -45,5 +56,10 @@ void main() {
     expect(await db.select(db.expenses).get(), hasLength(1));
     expect(await db.select(db.salesReturns).get(), hasLength(1));
     expect(await db.select(db.printerSettings).get(), hasLength(1));
+    expect((await db.select(db.suppliers).getSingle()).requestId, 'supplier-test');
+    expect((await db.select(db.expenses).getSingle()).requestId, 'expense-test');
+    expect((await db.select(db.customers).getSingle()).requestId, 'customer-test');
+    expect((await db.select(db.receivables).getSingle()).requestId, 'receivable-test');
+    expect((await db.select(db.stockMovements).getSingle()).requestId, 'stock-test');
   });
 }
