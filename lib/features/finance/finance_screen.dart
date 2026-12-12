@@ -102,22 +102,35 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final category = TextEditingController();
     final amount = TextEditingController();
     final notes = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    String? evidencePath;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
       title: const Text('Catat biaya operasional'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: category, decoration: const InputDecoration(labelText: 'Kategori', hintText: 'Listrik, sewa, transportasi...')),
         TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah rupiah')),
         TextField(controller: notes, decoration: const InputDecoration(labelText: 'Catatan (opsional)')),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final picked = await FilePicker.platform.pickFiles(type: FileType.image, withData: false);
+            if (picked != null && picked.files.single.path != null) {
+              setDialog(() => evidencePath = picked.files.single.path);
+            }
+          },
+          icon: const Icon(Icons.attach_file),
+          label: Text(evidencePath == null ? 'Lampirkan bukti (opsional)' : 'Bukti terlampir'),
+        ),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan biaya'))],
-    ));
+    )));
     final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
     if (ok != true || category.text.trim().isEmpty || value == null || value <= 0) return;
     await widget.db.transaction(() async {
       final id = await widget.db.into(widget.db.expenses).insert(ExpensesCompanion.insert(
         storeId: Value(widget.storeId), category: category.text.trim(), amount: value,
         notes: Value(notes.text.trim().isEmpty ? null : notes.text.trim()),
+        evidencePath: Value(evidencePath),
       ));
       await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
         storeId: Value(widget.storeId), movementType: 'out', category: 'Biaya operasional: ${category.text.trim()}',
