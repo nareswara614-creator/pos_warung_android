@@ -17,7 +17,7 @@ dependencies:
   mobile_scanner: ^5.2.3
   image_picker: ^1.2.0
   camera: ^0.11.1+2
-  image: ^4.5.4
+  image: ^4.3.0
   share_plus: ^10.1.4
   pdf: ^3.11.3
   excel_community: ^2.6.2
