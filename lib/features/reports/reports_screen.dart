@@ -373,6 +373,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Rincian barang tidak tersedia untuk nota ini.')));
       return;
     }
+    final printer = await (widget.db.select(widget.db.printerSettings)..where((p) => p.deviceId.equals('main'))).getSingleOrNull();
+    if (printer == null || printer.printerType == 'none') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Atur printer HP utama terlebih dahulu di Pengaturan.')));
+      return;
+    }
     final subtotal = items.fold<int>(0, (sum, item) => sum + item.subtotal);
     final error = await ReceiptPrinterService(widget.db, deviceId: 'main').printReceipt(
       storeId: widget.storeId,
