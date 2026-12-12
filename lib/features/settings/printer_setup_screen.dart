@@ -64,20 +64,52 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
       _message('Nama toko tidak boleh kosong.');
       return;
     }
-    await widget.db.into(widget.db.storeProfiles).insertOnConflictUpdate(
-      StoreProfilesCompanion.insert(
-        storeId: widget.storeId,
+    final existing = await (widget.db.select(widget.db.storeProfiles)
+          ..where((p) => p.storeId.equals(widget.storeId)))
+        .getSingleOrNull();
+    final address = _storeAddress.text.trim().isEmpty ? null : _storeAddress.text.trim();
+    if (existing == null) {
+      await widget.db.into(widget.db.storeProfiles).insert(
+        StoreProfilesCompanion.insert(
+          storeId: widget.storeId,
+          storeName: Value(_storeName.text.trim()),
+          address: Value(address),
+        ),
+      );
+    } else {
+      // Update only editable fields so a future phone/logo field is preserved.
+      await (widget.db.update(widget.db.storeProfiles)
+            ..where((p) => p.id.equals(existing.id)))
+          .write(StoreProfilesCompanion(
         storeName: Value(_storeName.text.trim()),
-        address: Value(_storeAddress.text.trim().isEmpty ? null : _storeAddress.text.trim()),
-      ),
-    );
+        address: Value(address),
+        updatedAt: Value(DateTime.now()),
+      ));
+    }
     _message('Identitas toko tersimpan.');
   }
 
   Future<void> _savePaperWidth(int width) async {
-    await widget.db.into(widget.db.printerSettings).insertOnConflictUpdate(
-      PrinterSettingsCompanion.insert(deviceId: _deviceId, paperWidth: Value(width)),
-    );
+    final existing = await (widget.db.select(widget.db.printerSettings)
+          ..where((p) => p.deviceId.equals(_deviceId)))
+        .getSingleOrNull();
+    if (existing == null) {
+      await widget.db.into(widget.db.printerSettings).insert(
+        PrinterSettingsCompanion.insert(
+          deviceId: _deviceId,
+          paperWidth: Value(width),
+        ),
+      );
+    } else {
+      // Do not use insertOnConflictUpdate with a partial companion here:
+      // omitted insert defaults could erase the saved printer connection.
+      await (widget.db.update(widget.db.printerSettings)
+            ..where((p) => p.id.equals(existing.id)))
+          .write(PrinterSettingsCompanion(
+        paperWidth: Value(width),
+        updatedAt: Value(DateTime.now()),
+      ));
+    }
   }
 
   Future<void> _scan() async {
