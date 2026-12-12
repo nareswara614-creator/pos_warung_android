@@ -21,6 +21,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   List<Purchase> _purchases = [];
   List<Expense> _expenses = [];
   List<Receivable> _receivables = [];
+  List<Customer> _customers = [];
   List<CashMovement> _cash = [];
 
   @override
@@ -43,6 +44,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final expenses = await (widget.db.select(widget.db.expenses)
           ..where((e) => e.storeId.equals(widget.storeId))
           ..orderBy([(e) => OrderingTerm.desc(e.createdAt)])).get();
+    final customers = await (widget.db.select(widget.db.customers)
+          ..where((c) => c.storeId.equals(widget.storeId))
+          ..orderBy([(c) => OrderingTerm.asc(c.name)])).get();
     final receivables = await (widget.db.select(widget.db.receivables)
           ..where((r) => r.storeId.equals(widget.storeId))
           ..orderBy([(r) => OrderingTerm.desc(r.createdAt)])).get();
@@ -56,6 +60,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
       _purchases = purchases;
       _expenses = expenses;
       _receivables = receivables;
+      _customers = customers;
       _cash = cash;
       _loading = false;
     });
@@ -307,6 +312,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
     await _load();
   }
 
+  String? _customerName(int? id) {
+    for (final customer in _customers) {
+      if (customer.id == id) return customer.name;
+    }
+    return null;
+  }
+
   String? _supplierName(int? id) {\n    for (final supplier in _suppliers) {\n      if (supplier.id == id) return supplier.name;\n    }\n    return null;\n  }\n\n  void _message(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
@@ -359,8 +371,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
             final balance = r.originalAmount - r.paidAmount;
             final customer = null;
             return Card(elevation: 0, child: ListTile(
-              title: Text(r.invoiceCode),
-              subtitle: Text('Total ${_money.format(r.originalAmount)} • Sisa ${_money.format(balance)}'),
+              title: Text(_customerName(r.customerId) ?? r.invoiceCode),
+              subtitle: Text('${r.invoiceCode} • Total ${_money.format(r.originalAmount)} • Sisa ${_money.format(balance)}'),
               trailing: balance > 0 ? TextButton(onPressed: () => _payReceivable(r), child: const Text('Terima')) : const Icon(Icons.check_circle, color: Colors.green),
               leading: const Icon(Icons.account_balance_wallet_outlined),
             ));
