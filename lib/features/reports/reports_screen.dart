@@ -35,6 +35,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _grossProfit = 0;
   int _totalExpenses = 0;
   int _totalReturns = 0;
+  int _fundsOpening = 0;
+  int _fundsIn = 0;
+  int _fundsOut = 0;
+  int _fundsClosing = 0;
   int _netProfit = 0;
   double _netMargin = 0;
   int _transactionCount = 0;
@@ -106,6 +110,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ..where((r) => r.returnId.isIn(returnIds))).get();
       final returnAmount = periodReturns.fold(0, (sum, r) => sum + r.refundAmount);
       final returnedCost = returnItems.fold(0, (sum, r) => sum + r.unitCost * r.qty);
+      final cashRows = await (widget.db.select(widget.db.cashMovements)
+            ..where((m) => m.storeId.equals(widget.storeId)))
+          .get();
+      final openingFunds = cashRows
+          .where((m) => m.createdAt.isBefore(start))
+          .fold<int>(0, (sum, m) => sum + (m.movementType == 'in' ? m.amount : -m.amount));
+      final periodCashRows = cashRows
+          .where((m) => !m.createdAt.isBefore(start) && m.createdAt.isBefore(end))
+          .toList();
+      final fundsIn = periodCashRows
+          .where((m) => m.movementType == 'in')
+          .fold<int>(0, (sum, m) => sum + m.amount);
+      final fundsOut = periodCashRows
+          .where((m) => m.movementType == 'out')
+          .fold<int>(0, (sum, m) => sum + m.amount);
       final paymentTotals = <String, int>{};
       for (final transaction in activeRows) {
         paymentTotals[transaction.paymentMethod] = (paymentTotals[transaction.paymentMethod] ?? 0) + transaction.totalAmount;
@@ -136,6 +155,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _grossProfit = profit;
         _totalExpenses = expenses;
         _totalReturns = returnAmount;
+        _fundsOpening = openingFunds;
+        _fundsIn = fundsIn;
+        _fundsOut = fundsOut;
+        _fundsClosing = openingFunds + fundsIn - fundsOut;
         _netProfit = profit - expenses;
         _netMargin = sales <= 0 ? 0.0 : ((profit - expenses) / sales) * 100;
         _paymentTotals = paymentTotals;
@@ -650,6 +673,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 _summaryCard('Biaya operasional', _rupiah.format(_totalExpenses), Icons.money_off, Colors.orange, 'Tidak termasuk pembelian stok'),
                 _summaryCard('Laba bersih', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_netProfit), Icons.account_balance, Colors.teal, 'Laba kotor dikurangi biaya'),
                 _summaryCard('Margin bersih', _hasUnknownCost ? 'Belum lengkap' : '${_netMargin.toStringAsFixed(1)}%', Icons.percent, Colors.purple, 'Laba bersih dibanding omzet'),
+                _summaryCard('Saldo awal dana', _rupiah.format(_fundsOpening), Icons.account_balance_wallet_outlined, Colors.blueGrey, 'Akumulasi sebelum periode'),
+                _summaryCard('Dana masuk', _rupiah.format(_fundsIn), Icons.south_west, Colors.green, 'Penjualan dan penerimaan lain'),
+                _summaryCard('Dana keluar', _rupiah.format(_fundsOut), Icons.north_east, Colors.deepOrange, 'Pembelian, biaya, dan pengeluaran'),
+                _summaryCard('Saldo akhir dana', _rupiah.format(_fundsClosing), Icons.account_balance, Colors.blue, 'Saldo awal + masuk - keluar'),
                 Card(
                   elevation: 0,
                   child: Padding(
