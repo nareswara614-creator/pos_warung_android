@@ -481,9 +481,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           );
         }
-        final originalCashEntry = await (widget.db.select(widget.db.cashMovements)
-              ..where((m) => m.referenceType.equals('transaction') & m.referenceId.equals(transaction.id) & m.movementType.equals('in')))
-            .getSingleOrNull();
+        final originalCashEntries = await (widget.db.select(widget.db.cashMovements)
+              ..where((m) => m.referenceType.equals('transaction')))
+            .get();
+        CashMovement? originalCashEntry;
+        for (final entry in originalCashEntries) {
+          if (entry.referenceId == transaction.id && entry.movementType == 'in') {
+            originalCashEntry = entry;
+            break;
+          }
+        }
         var refundPaidAmount = originalCashEntry?.amount ?? 0;
         final receivable = await (widget.db.select(widget.db.receivables)
               ..where((r) => r.transactionId.equals(transaction.id)))
