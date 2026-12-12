@@ -43,6 +43,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   double _netMargin = 0;
   int _transactionCount = 0;
   Map<String, int> _paymentTotals = {};
+  Map<String, int> _supplierPaymentTotals = {};
+  Map<String, int> _receivablePaymentTotals = {};
   List<MapEntry<String, int>> _fastMoving = [];
   List<MapEntry<String, int>> _slowMoving = [];
   bool _hasUnknownCost = false;
@@ -129,6 +131,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
       for (final transaction in activeRows) {
         paymentTotals[transaction.paymentMethod] = (paymentTotals[transaction.paymentMethod] ?? 0) + transaction.totalAmount;
       }
+      final supplierPaymentRows = await (widget.db.select(widget.db.supplierPayments)
+            ..where((p) => p.storeId.equals(widget.storeId)))
+          .get();
+      final supplierPaymentTotals = <String, int>{};
+      for (final payment in supplierPaymentRows.where((p) => !p.createdAt.isBefore(start) && p.createdAt.isBefore(end))) {
+        supplierPaymentTotals[payment.paymentMethod] = (supplierPaymentTotals[payment.paymentMethod] ?? 0) + payment.amount;
+      }
+      final receivablePaymentRows = await (widget.db.select(widget.db.receivablePayments)
+            ..where((p) => p.storeId.equals(widget.storeId)))
+          .get();
+      final receivablePaymentTotals = <String, int>{};
+      for (final payment in receivablePaymentRows.where((p) => !p.createdAt.isBefore(start) && p.createdAt.isBefore(end))) {
+        receivablePaymentTotals[payment.paymentMethod] = (receivablePaymentTotals[payment.paymentMethod] ?? 0) + payment.amount;
+      }
       final movementQty = <String, int>{};
       for (final item in items) {
         movementQty[item.productName] = (movementQty[item.productName] ?? 0) + item.qty;
@@ -162,6 +178,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _netProfit = profit - expenses;
         _netMargin = sales <= 0 ? 0.0 : ((profit - expenses) / sales) * 100;
         _paymentTotals = paymentTotals;
+        _supplierPaymentTotals = supplierPaymentTotals;
+        _receivablePaymentTotals = receivablePaymentTotals;
         _fastMoving = fastMoving.take(5).toList();
         _slowMoving = slowMoving.take(5).toList();
         _transactionCount = activeRows.length;
@@ -206,6 +224,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
           pw.Text('Dana masuk: ${_rupiah.format(_fundsIn)}'),
           pw.Text('Dana keluar: ${_rupiah.format(_fundsOut)}'),
           pw.Text('Saldo akhir dana: ${_rupiah.format(_fundsClosing)}'),
+          pw.SizedBox(height: 6),
+          pw.Text('PENERIMAAN PIUTANG BERDASARKAN METODE'),
+          ..._receivablePaymentTotals.entries.map((e) => pw.Text('${_paymentLabel(e.key)}: ${_rupiah.format(e.value)}')),
+          pw.Text('PEMBAYARAN PEMASOK BERDASARKAN METODE'),
+          ..._supplierPaymentTotals.entries.map((e) => pw.Text('${_paymentLabel(e.key)}: ${_rupiah.format(e.value)}')), 
           if (_hasUnknownCost) pw.Text('Catatan: laba belum lengkap karena ada barang tanpa harga modal.'),
           pw.SizedBox(height: 14),
           pw.TableHelper.fromTextArray(
@@ -249,6 +272,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       sheet.appendRow([TextCellValue('Dana masuk'), IntCellValue(_fundsIn)]);
       sheet.appendRow([TextCellValue('Dana keluar'), IntCellValue(_fundsOut)]);
       sheet.appendRow([TextCellValue('Saldo akhir dana'), IntCellValue(_fundsClosing)]);
+      sheet.appendRow([]);
+      sheet.appendRow([TextCellValue('Penerimaan piutang berdasarkan metode')]);
+      for (final e in _receivablePaymentTotals.entries) { sheet.appendRow([TextCellValue(_paymentLabel(e.key)), IntCellValue(e.value)]); }
+      sheet.appendRow([TextCellValue('Pembayaran pemasok berdasarkan metode')]);
+      for (final e in _supplierPaymentTotals.entries) { sheet.appendRow([TextCellValue(_paymentLabel(e.key)), IntCellValue(e.value)]); }
       if (_hasUnknownCost) sheet.appendRow([TextCellValue('Catatan'), TextCellValue('Laba belum lengkap karena ada barang tanpa harga modal.')]);
       sheet.appendRow([]);
       sheet.appendRow(['Nota', 'Tanggal', 'Metode pembayaran', 'Total', 'Status'].map((v) => TextCellValue(v)).toList());
@@ -725,6 +753,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 trailing: Text(_rupiah.format(entry.value), style: const TextStyle(fontWeight: FontWeight.w600)),
               )),
             const SizedBox(height: 12),
+            const Text('Penerimaan piutang berdasarkan pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            if (_receivablePaymentTotals.isEmpty)
+              const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada penerimaan piutang pada periode ini.'))
+            else
+              ..._receivablePaymentTotals.entries.map((entry) => ListTile(
+                dense: true,
+                title: Text(_paymentLabel(entry.key)),
+                trailing: Text(_rupiah.format(entry.value), style: const TextStyle(fontWeight: FontWeight.w600)),
+              )),
+            const Text('Pembayaran pemasok berdasarkan metode', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            if (_supplierPaymentTotals.isEmpty)
+              const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada pembayaran pemasok pada periode ini.'))
+            else
+              ..._supplierPaymentTotals.entries.map((entry) => ListTile(
+                dense: true,
+                title: Text(_paymentLabel(entry.key)),
+                trailing: Text(_rupiah.format(entry.value), style: const TextStyle(fontWeight: FontWeight.w600)),
+              )),
             const Text('Pergerakan produk', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             if (_fastMoving.isEmpty)
               const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada data pergerakan barang.'))
