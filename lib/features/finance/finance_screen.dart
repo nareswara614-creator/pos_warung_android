@@ -20,6 +20,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
   List<Product> _products = [];
   List<Purchase> _purchases = [];
   List<Expense> _expenses = [];
+  List<SupplierPayment> _supplierPayments = [];
+  List<ReceivablePayment> _receivablePayments = [];
   List<Receivable> _receivables = [];
   List<Customer> _customers = [];
   List<CashMovement> _cash = [];
@@ -50,6 +52,14 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final receivables = await (widget.db.select(widget.db.receivables)
           ..where((r) => r.storeId.equals(widget.storeId))
           ..orderBy([(r) => OrderingTerm.desc(r.createdAt)])).get();
+    final supplierPayments = await (widget.db.select(widget.db.supplierPayments)
+          ..where((p) => p.storeId.equals(widget.storeId))
+          ..orderBy([(p) => OrderingTerm.desc(p.createdAt)])
+          ..limit(30)).get();
+    final receivablePayments = await (widget.db.select(widget.db.receivablePayments)
+          ..where((p) => p.storeId.equals(widget.storeId))
+          ..orderBy([(p) => OrderingTerm.desc(p.createdAt)])
+          ..limit(30)).get();
     final cash = await (widget.db.select(widget.db.cashMovements)
           ..where((m) => m.storeId.equals(widget.storeId))
           ..orderBy([(m) => OrderingTerm.desc(m.createdAt)])).get();
@@ -59,6 +69,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
       _products = products;
       _purchases = purchases;
       _expenses = expenses;
+      _supplierPayments = supplierPayments;
+      _receivablePayments = receivablePayments;
       _receivables = receivables;
       _customers = customers;
       _cash = cash;
@@ -365,7 +377,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
             final balance = p.totalAmount - p.paidAmount;
             return Card(elevation: 0, child: ListTile(
               title: Text(supplier ?? 'Pemasok tidak dipilih'),
-              subtitle: Text('${p.invoiceNumber ?? 'Pembelian'} • ${DateFormat('dd/MM/yy').format(p.createdAt)} • Sisa ${_money.format(balance)}'),
+              subtitle: Text('${p.invoiceNumber ?? 'Pembelian'} • ${DateFormat('dd/MM/yy').format(p.createdAt)}${p.dueDate == null ? '' : ' • Tempo ${DateFormat('dd/MM/yy').format(p.dueDate!)}'} • Sisa ${_money.format(balance)}'),
               trailing: balance > 0 ? TextButton(onPressed: () => _paySupplier(p), child: const Text('Bayar')) : const Icon(Icons.check_circle, color: Colors.green),
               leading: const Icon(Icons.inventory_2_outlined),
             ));
@@ -377,11 +389,27 @@ class _FinanceScreenState extends State<FinanceScreen> {
             final customer = null;
             return Card(elevation: 0, child: ListTile(
               title: Text(_customerName(r.customerId) ?? r.invoiceCode),
-              subtitle: Text('${r.invoiceCode} • Total ${_money.format(r.originalAmount)} • Sisa ${_money.format(balance)}'),
+              subtitle: Text('${r.invoiceCode} • Total ${_money.format(r.originalAmount)} • Sisa ${_money.format(balance)}${r.dueDate == null ? '' : ' • Jatuh tempo ${DateFormat('dd/MM/yy').format(r.dueDate!)}'}'),
               trailing: balance > 0 ? TextButton(onPressed: () => _payReceivable(r), child: const Text('Terima')) : const Icon(Icons.check_circle, color: Colors.green),
               leading: const Icon(Icons.account_balance_wallet_outlined),
             ));
           }),
+          _section('Riwayat pembayaran pemasok'),
+          if (_supplierPayments.isEmpty) const ListTile(title: Text('Belum ada pembayaran pemasok.'))
+          else ..._supplierPayments.map((p) => ListTile(
+            dense: true,
+            title: Text('Pembayaran ${_money.format(p.amount)}'),
+            subtitle: Text('${DateFormat('dd/MM/yy HH:mm').format(p.createdAt)} • ${p.paymentMethod.toUpperCase()}'),
+            leading: const Icon(Icons.outbox, color: Colors.orange),
+          )),
+          _section('Riwayat penerimaan piutang'),
+          if (_receivablePayments.isEmpty) const ListTile(title: Text('Belum ada penerimaan piutang.'))
+          else ..._receivablePayments.map((p) => ListTile(
+            dense: true,
+            title: Text('Diterima ${_money.format(p.amount)}'),
+            subtitle: Text('${DateFormat('dd/MM/yy HH:mm').format(p.createdAt)} • ${p.paymentMethod.toUpperCase()}'),
+            leading: const Icon(Icons.move_to_inbox, color: Colors.green),
+          )),
           _section('Biaya operasional'),
           if (_expenses.isEmpty) const ListTile(title: Text('Belum ada biaya operasional.'))
           else ..._expenses.take(30).map((e) => ListTile(
