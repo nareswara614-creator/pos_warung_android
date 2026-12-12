@@ -64,6 +64,13 @@ class _PosScreenState extends State<PosScreen> {
       if (mounted) setState(() => _remoteMode = true);
       try {
         final list = await _lanClient.fetchProducts();
+        final profile = await _lanClient.fetchStoreProfile();
+        await widget.db.into(widget.db.storeProfiles).insertOnConflictUpdate(StoreProfilesCompanion.insert(
+          storeId: widget.storeId,
+          storeName: Value((profile['storeName'] ?? 'Warung POS').toString()),
+          address: Value(profile['address']?.toString()),
+          phone: Value(profile['phone']?.toString()),
+        ));
         if (mounted) setState(() => _products = list);
       } catch (error) {
         if (mounted) {
