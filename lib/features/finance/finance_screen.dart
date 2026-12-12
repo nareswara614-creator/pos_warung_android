@@ -170,8 +170,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
         unitCost: unitCost, subtotal: total,
       ));
       final nextStock = selected.stock + q;
+      final previousStockValue = selected.stock * selected.costPrice;
+      final incomingStockValue = q * unitCost;
+      final weightedAverageCost = nextStock > 0
+          ? ((previousStockValue + incomingStockValue) / nextStock).round()
+          : unitCost;
       await (widget.db.update(widget.db.products)..where((p) => p.id.equals(selected.id))).write(ProductsCompanion(
-        stock: Value(nextStock), costPrice: Value(unitCost), updatedAt: Value(DateTime.now()),
+        stock: Value(nextStock), costPrice: Value(weightedAverageCost), updatedAt: Value(DateTime.now()),
       ));
       await widget.db.into(widget.db.stockMovements).insert(StockMovementsCompanion.insert(
         storeId: Value(widget.storeId), productId: selected.id, productName: selected.name, qtyDelta: q,
