@@ -274,10 +274,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       sheet.appendRow([TextCellValue('Laporan POS Warung - $_periodLabel')]);
       sheet.appendRow([TextCellValue('Omzet'), IntCellValue(_totalSales)]);
       sheet.appendRow([TextCellValue('Modal barang terjual'), IntCellValue(_totalCost)]);
-      sheet.appendRow([TextCellValue('Laba kotor'), IntCellValue(_grossProfit)]);
+      sheet.appendRow([TextCellValue('Laba kotor'), TextCellValue(_hasUnknownCost ? 'Belum lengkap' : _grossProfit.toString())]);
       sheet.appendRow([TextCellValue('Retur / refund'), IntCellValue(_totalReturns)]);
       sheet.appendRow([TextCellValue('Biaya operasional'), IntCellValue(_totalExpenses)]);
       sheet.appendRow([TextCellValue('Laba bersih'), TextCellValue(_hasUnknownCost ? 'Belum lengkap' : _netProfit.toString())]);
+      sheet.appendRow([TextCellValue('Margin laba bersih (%)'), TextCellValue(_hasUnknownCost ? 'Belum lengkap' : _netMargin.toStringAsFixed(2))]);
       sheet.appendRow([]);
       sheet.appendRow([TextCellValue('ARUS DANA')]);
       sheet.appendRow([TextCellValue('Saldo awal dana'), IntCellValue(_fundsOpening)]);
