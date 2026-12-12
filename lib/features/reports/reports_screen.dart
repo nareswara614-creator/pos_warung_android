@@ -217,7 +217,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
-  String _paymentLabel(String method) {\n    switch (method) {\n      case 'transfer': return 'Transfer bank';\n      case 'qris': return 'QRIS';\n      case 'debit': return 'Kartu debit';\n      case 'other': return 'Lainnya';\n      default: return 'Tunai';\n    }\n  }\n\n  String get _periodLabel {
+  String _paymentLabel(String method) {
+    switch (method) {
+      case 'transfer': return 'Transfer bank';
+      case 'qris': return 'QRIS';
+      case 'debit': return 'Kartu debit';
+      case 'other': return 'Lainnya';
+      default: return 'Tunai';
+    }
+  }
+
+  String get _periodLabel {
     switch (_period) {
       case 'week':
         return 'Minggu ini';
