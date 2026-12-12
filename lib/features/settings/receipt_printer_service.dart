@@ -53,12 +53,11 @@ class ReceiptPrinterService {
       final width = settings.paperWidth == 80 ? PaperSize.mm80 : PaperSize.mm58;
       final ticket = await Ticket.create(width);
       final money = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
-      ticket.text(profile?.storeName ?? fallbackStoreName,
-          align: PrintAlign.center, style: const PrintTextStyle(bold: true));
+      ticket.text(profile?.storeName ?? fallbackStoreName);
       final addressText = profile?.address?.trim() ?? '';
       if (addressText.isNotEmpty) await ticket.textRaster(addressText, align: PrintAlign.center);
       ticket.separator();
-      ticket.text('NOTA PENJUALAN', align: PrintAlign.center);
+      ticket.text('NOTA PENJUALAN');
       ticket.text(invoice);
       ticket.text(DateFormat('dd/MM/yyyy HH:mm').format(createdAt ?? DateTime.now()));
       ticket.separator();
@@ -66,29 +65,28 @@ class ReceiptPrinterService {
         ticket.text((item['name'] ?? '').toString());
         ticket.row([
           PrintColumn(text: '${item['qty']} x ${money.format(item['price'])}', flex: 2),
-          PrintColumn(text: money.format(item['subtotal']), flex: 1, align: PrintAlign.right),
+          PrintColumn(text: money.format(item['subtotal']), flex: 1),
         ]);
       }
       ticket.separator();
-      ticket.row([PrintColumn(text: 'Subtotal', flex: 2), PrintColumn(text: money.format(subtotal), flex: 1, align: PrintAlign.right)]);
+      ticket.row([PrintColumn(text: 'Subtotal', flex: 2), PrintColumn(text: money.format(subtotal), flex: 1)]);
       if (discount > 0) {
-        ticket.row([PrintColumn(text: 'Diskon', flex: 2), PrintColumn(text: '-${money.format(discount)}', flex: 1, align: PrintAlign.right)]);
+        ticket.row([PrintColumn(text: 'Diskon', flex: 2), PrintColumn(text: '-${money.format(discount)}', flex: 1)]);
       }
       ticket.row([
-        PrintColumn(text: 'TOTAL', flex: 2, style: const PrintTextStyle(bold: true)),
-        PrintColumn(text: money.format(total), flex: 1, align: PrintAlign.right, style: const PrintTextStyle(bold: true)),
+        PrintColumn(text: 'TOTAL', flex: 2),
+        PrintColumn(text: money.format(total), flex: 1),
       ]);
       ticket.text('Bayar: ${money.format(paid)}');
       ticket.text('Kembali: ${money.format(change)}');
       ticket.text('Metode: ${_paymentLabel(paymentMethod)}');
       ticket.separator();
-      ticket.text('Terima kasih telah berbelanja', align: PrintAlign.center);
+      ticket.text('Terima kasih telah berbelanja');
       ticket.emptyLines();
       ticket.emptyLines();
       ticket.emptyLines();
       ticket.cut();
       await manager.printTicket(ticket);
-      await manager.waitWriteComplete();
       return null;
     } catch (error) {
       return error.toString();
