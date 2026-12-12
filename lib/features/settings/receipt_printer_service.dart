@@ -78,7 +78,11 @@ class ReceiptPrinterService {
         PrintColumn(text: money.format(total), flex: 1),
       ]);
       ticket.text('Bayar: ${money.format(paid)}');
-      ticket.text('Kembali: ${money.format(change)}');
+      if (change >= 0) {
+        ticket.text('Kembali: ${money.format(change)}');
+      } else {
+        ticket.text('Sisa piutang: ${money.format(change.abs())}');
+      }
       ticket.text('Metode: ${_paymentLabel(paymentMethod)}');
       ticket.separator();
       ticket.text('Terima kasih telah berbelanja');
