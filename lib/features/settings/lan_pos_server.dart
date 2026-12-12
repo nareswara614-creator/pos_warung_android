@@ -326,9 +326,16 @@ class LanPosServer {
         }
         await db.into(db.cashMovements).insert(CashMovementsCompanion.insert(
           storeId: const Value('store_01'), movementType: 'in',
-          category: 'Penjualan - $paymentMethod', amount: total,
+          category: 'Penjualan - $paymentMethod', amount: paid >= total ? total : paid,
           referenceType: const Value('transaction'), referenceId: Value(transactionId),
         ));
+        if (paid < total) {
+          await db.into(db.receivables).insert(ReceivablesCompanion.insert(
+            storeId: const Value('store_01'), transactionId: Value(transactionId),
+            invoiceCode: invoice, originalAmount: total - paid,
+            dueDate: Value(DateTime.now().add(const Duration(days: 30))),
+          ));
+        }
       });
 
       await _write(response, HttpStatus.ok, {
