@@ -113,6 +113,22 @@ class LanPosClient {
     }
   }
 
+  Future<Map<String, dynamic>> fetchStoreProfile() async {
+    final config = await loadConfig();
+    if (config == null) throw StateError('Mode kasir jaringan belum diatur.');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final request = await client.getUrl(Uri.parse('${config['url']}/v1/store-profile'));
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config['token']}');
+      final response = await request.close().timeout(const Duration(seconds: 8));
+      final body = await response.transform(utf8.decoder).join();
+      if (response.statusCode != HttpStatus.ok) throw HttpException('Profil toko tidak dapat dimuat.');
+      return jsonDecode(body) as Map<String, dynamic>;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<Map<String, dynamic>> submitTransaction({
     required String requestId,
     required int paid,
