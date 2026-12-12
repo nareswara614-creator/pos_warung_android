@@ -311,7 +311,7 @@ class _PosScreenState extends State<PosScreen> {
                   Text(
                     change >= 0
                         ? 'Kembalian: ${_rupiah.format(change)}'
-                        : 'Kurang: ${_rupiah.format(change.abs())}',
+                        : 'Sisa piutang: ${_rupiah.format(change.abs())}',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: change >= 0 ? Colors.teal : Colors.red,
@@ -320,7 +320,7 @@ class _PosScreenState extends State<PosScreen> {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () async {
-                      if (paid < payable || _savingTransaction) return;
+                      if (paid < 0 || _savingTransaction) return;
                       setSheetState(() => _savingTransaction = true);
                       try {
                         await _saveTransaction(paid: paid, change: change, discount: discount, paymentMethod: paymentMethod);
@@ -377,7 +377,7 @@ class _PosScreenState extends State<PosScreen> {
       _pendingRequestId = null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Transaksi ${result['invoice']} tersimpan • Kembalian ${_rupiah.format(result['change'] as int)}')),
+          SnackBar(content: Text('Transaksi ${result['invoice']} tersimpan • ${((result['change'] as int) >= 0) ? 'Kembalian ${_rupiah.format(result['change'] as int)}' : 'Sisa piutang ${_rupiah.format((result['change'] as int).abs())}'}')),
         );
       }
       return;
@@ -442,10 +442,12 @@ class _PosScreenState extends State<PosScreen> {
           ),
         );
       }
-      await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-        storeId: Value(widget.storeId), movementType: 'in', category: 'Penjualan - $paymentMethod',
-        amount: paid >= total ? total : paid, referenceType: const Value('transaction'), referenceId: Value(trxId),
-      ));
+      if (paid > 0) {
+        await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+          storeId: Value(widget.storeId), movementType: 'in', category: 'Penjualan - $paymentMethod',
+          amount: paid >= total ? total : paid, referenceType: const Value('transaction'), referenceId: Value(trxId),
+        ));
+      }
       if (paid < total) {
         await widget.db.into(widget.db.receivables).insert(ReceivablesCompanion.insert(
           storeId: Value(widget.storeId), transactionId: Value(trxId),
@@ -467,7 +469,7 @@ class _PosScreenState extends State<PosScreen> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Transaksi $invoice tersimpan')),
+        SnackBar(content: Text('Transaksi $invoice tersimpan${paid < total ? ' • Sisa piutang ${_rupiah.format(total - paid)}' : ''}')),
       );
     }
   }
