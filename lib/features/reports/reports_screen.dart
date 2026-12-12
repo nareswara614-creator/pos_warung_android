@@ -145,15 +145,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
       for (final payment in receivablePaymentRows.where((p) => !p.createdAt.isBefore(start) && p.createdAt.isBefore(end))) {
         receivablePaymentTotals[payment.paymentMethod] = (receivablePaymentTotals[payment.paymentMethod] ?? 0) + payment.amount;
       }
+      // Voided transactions remain in the detail list, but must not affect
+      // sales, cost of goods, profit, or product movement summaries.
+      final activeTransactionIds = activeRows.map((transaction) => transaction.id).toSet();
+      final activeItems = items
+          .where((item) => activeTransactionIds.contains(item.transactionId))
+          .toList();
       final movementQty = <String, int>{};
-      for (final item in items) {
+      for (final item in activeItems) {
         movementQty[item.productName] = (movementQty[item.productName] ?? 0) + item.qty;
       }
       final fastMoving = movementQty.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
       final slowMoving = movementQty.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
       final sales = activeRows.fold(0, (sum, t) => sum + t.totalAmount) - returnAmount;
       final discounts = activeRows.fold(0, (sum, t) => sum + t.discountAmount);
-      final knownCostItems = items.where((item) => item.unitCost > 0).toList();
+      final knownCostItems = activeItems.where((item) => item.unitCost > 0).toList();
       final cost = knownCostItems.fold(0, (sum, item) => sum + item.unitCost * item.qty) - returnedCost;
       final profit = knownCostItems.fold(
             0,
@@ -183,7 +189,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _fastMoving = fastMoving.take(5).toList();
         _slowMoving = slowMoving.take(5).toList();
         _transactionCount = activeRows.length;
-        _hasUnknownCost = items.any((item) => item.unitCost <= 0);
+        _hasUnknownCost = activeItems.any((item) => item.unitCost <= 0);
         _loading = false;
       });
     } catch (_) {
