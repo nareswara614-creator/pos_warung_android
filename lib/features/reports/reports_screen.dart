@@ -481,14 +481,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           );
         }
-        await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-          storeId: Value(widget.storeId), movementType: 'out',
-          category: 'Pengembalian dana pembatalan penjualan',
-          amount: transaction.totalAmount,
-          referenceType: const Value('transaction'),
-          referenceId: Value(transaction.id),
-          notes: Value('Pembatalan ${transaction.invoiceCode}'),
-        ));
+        final originalCashEntry = await (widget.db.select(widget.db.cashMovements)
+              ..where((m) => m.referenceType.equals('transaction') & m.referenceId.equals(transaction.id) & m.movementType.equals('in')))
+            .getSingleOrNull();
+        if (originalCashEntry != null) {
+          await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+            storeId: Value(widget.storeId), movementType: 'out',
+            category: 'Pengembalian dana pembatalan penjualan',
+            amount: transaction.totalAmount,
+            referenceType: const Value('transaction'),
+            referenceId: Value(transaction.id),
+            notes: Value('Pembatalan ${transaction.invoiceCode}'),
+          ));
+        }
       });
       await _load();
       if (mounted) {
