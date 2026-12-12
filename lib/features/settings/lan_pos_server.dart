@@ -206,7 +206,13 @@ class LanPosServer {
       await _write(response, HttpStatus.requestEntityTooLarge, {'error': 'payload_too_large'});
       return;
     }
-    final decoded = jsonDecode(body);
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      await _write(response, HttpStatus.badRequest, {'error': 'invalid_payload'});
+      return;
+    }
     if (decoded is! Map<String, dynamic>) {
       await _write(response, HttpStatus.badRequest, {'error': 'invalid_payload'});
       return;
