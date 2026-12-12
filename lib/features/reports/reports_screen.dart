@@ -27,6 +27,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _transactionCount = 0;
   bool _hasUnknownCost = false;
   List<Transaction> _transactions = [];
+  Map<int, List<TransactionItem>> _itemsByTransaction = {};
 
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
@@ -59,12 +60,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
           .toList();
 
       final activeRows = rows.where((t) => t.status == 'completed').toList();
-      final ids = activeRows.map((t) => t.id).toList();
+      final ids = rows.map((t) => t.id).toList();
       final items = ids.isEmpty
           ? <TransactionItem>[]
           : await (widget.db.select(widget.db.transactionItems)
                 ..where((i) => i.transactionId.isIn(ids)))
               .get();
+
+      final groupedItems = <int, List<TransactionItem>>{};
+      for (final item in items) {
+        groupedItems.putIfAbsent(item.transactionId, () => []).add(item);
+      }
 
       final sales = activeRows.fold(0, (sum, t) => sum + t.totalAmount);
       final discounts = activeRows.fold(0, (sum, t) => sum + t.discountAmount);
@@ -79,6 +85,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (!mounted) return;
       setState(() {
         _transactions = rows.take(50).toList();
+        _itemsByTransaction = groupedItems;
         _totalSales = sales;
         _totalCost = cost;
         _grossProfit = profit;
@@ -315,29 +322,69 @@ class _ReportsScreenState extends State<ReportsScreen> {
               )
             else
               ..._transactions.map(
-                (t) => ListTile(
-                  title: Text(t.invoiceCode),
-                  subtitle: Text(
-                    t.status == 'completed'
-                        ? _dateFmt.format(t.createdAt)
-                        : '${_dateFmt.format(t.createdAt)} • DIBATALKAN',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                (t) => Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  elevation: 0,
+                  child: ExpansionTile(
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                    title: Text(t.invoiceCode, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      t.status == 'completed'
+                          ? _dateFmt.format(t.createdAt)
+                          : '${_dateFmt.format(t.createdAt)} • DIBATALKAN',
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_rupiah.format(t.totalAmount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        if (t.status == 'completed')
+                          PopupMenuButton<String>(
+                            tooltip: 'Aksi transaksi',
+                            onSelected: (value) {
+                              if (value == 'cancel') _cancelTransaction(t);
+                            },
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(value: 'cancel', child: Text('Batalkan transaksi')),
+                            ],
+                          ),
+                      ],
+                    ),
                     children: [
-                      Text(
-                        _rupiah.format(t.totalAmount),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      if (t.status == 'completed')
-                        PopupMenuButton<String>(
-                          tooltip: 'Aksi transaksi',
-                          onSelected: (value) {
-                            if (value == 'cancel') _cancelTransaction(t);
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(value: 'cancel', child: Text('Batalkan transaksi')),
+                      const Divider(height: 1),
+                      ...(_itemsByTransaction[t.id] ?? []).map((item) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                  Text('${item.qty} x ${_rupiah.format(item.unitPrice)}',
+                                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                                ],
+                              ),
+                            ),
+                            Text(_rupiah.format(item.subtotal), style: const TextStyle(fontWeight: FontWeight.w600)),
                           ],
+                        ),
+                      )),
+                      if (t.discountAmount > 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Diskon'),
+                              Text('-${_rupiah.format(t.discountAmount)}'),
+                            ],
+                          ),
+                        ),
+                      if ((_itemsByTransaction[t.id] ?? []).isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Text('Rincian barang tidak tersedia untuk transaksi ini.'),
                         ),
                     ],
                   ),
