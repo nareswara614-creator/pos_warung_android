@@ -154,7 +154,7 @@ class LanPosClient {
         throw const FormatException('Format data keuangan dari HP utama tidak dikenali.');
       }
       const collections = [
-        'suppliers', 'purchases', 'purchaseItems', 'supplierPayments',
+        'products', 'suppliers', 'purchases', 'purchaseItems', 'supplierPayments',
         'expenses', 'customers', 'receivables', 'receivablePayments',
         'cashMovements', 'stockMovements',
       ];
