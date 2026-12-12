@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';\nimport 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../db/app_database.dart';
@@ -465,7 +465,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           _section('Biaya operasional'),
           if (_expenses.isEmpty) const ListTile(title: Text('Belum ada biaya operasional.'))
           else ..._expenses.take(30).map((e) => ListTile(
-            dense: true, title: Text(e.category), subtitle: Text(DateFormat('dd/MM/yy HH:mm').format(e.createdAt)),
+            dense: true, title: Text(e.category), subtitle: Text('${DateFormat('dd/MM/yy HH:mm').format(e.createdAt)}${e.evidencePath == null ? '' : ' • Ada bukti'}'),
             trailing: Text(_money.format(e.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
           )),
           _section('Pergerakan stok terbaru'),\n          if (_stockMovements.isEmpty) const ListTile(title: Text('Belum ada pergerakan stok.'))\n          else ..._stockMovements.take(20).map((m) => ListTile(\n            dense: true, leading: Icon(m.qtyDelta >= 0 ? Icons.add_box_outlined : Icons.indeterminate_check_box_outlined),\n            title: Text(m.productName), subtitle: Text('${m.reason} • ${DateFormat('dd/MM/yy HH:mm').format(m.createdAt)}'),\n            trailing: Text('${m.qtyDelta > 0 ? '+' : ''}${m.qtyDelta}'),\n          )),\n          _section('Arus kas terbaru'),
