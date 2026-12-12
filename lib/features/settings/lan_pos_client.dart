@@ -145,10 +145,17 @@ class LanPosClient {
         await response.drain<void>();
         throw const FormatException('Data keuangan terlalu besar untuk disinkronkan sekaligus.');
       }
-      final body = await response.transform(utf8.decoder).join();
-      if (body.length > 8 * 1024 * 1024) {
-        throw const FormatException('Data keuangan terlalu besar untuk disinkronkan sekaligus.');
+      // Enforce the response limit in bytes (not decoded characters), and
+      // apply a timeout to the body stream as well as the response headers.
+      const maxBytes = 8 * 1024 * 1024;
+      final bytes = <int>[];
+      await for (final chunk in response.timeout(const Duration(seconds: 12))) {
+        if (bytes.length + chunk.length > maxBytes) {
+          throw const FormatException('Data keuangan terlalu besar untuk disinkronkan sekaligus.');
+        }
+        bytes.addAll(chunk);
       }
+      final body = utf8.decode(bytes);
       final data = jsonDecode(body);
       if (data is! Map<String, dynamic> || data['schemaVersion'] != 1) {
         throw const FormatException('Format data keuangan dari HP utama tidak dikenali.');
