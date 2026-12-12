@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 
@@ -120,16 +123,24 @@ class _FinanceScreenState extends State<FinanceScreen> {
         OutlinedButton.icon(
           onPressed: () async {
             final picked = await FilePicker.platform.pickFiles(type: FileType.image, withData: false);
-            if (picked != null && picked.files.single.path != null) {
-              setDialog(() => evidencePath = picked.files.single.path);
-            }
+            final sourcePath = picked?.files.single.path;
+            if (sourcePath == null) return;
+            final appDir = await getApplicationDocumentsDirectory();
+            final evidenceDir = Directory(p.join(appDir.path, 'expense_evidence'));
+            await evidenceDir.create(recursive: true);
+            final extension = p.extension(sourcePath);
+            final destination = File(p.join(evidenceDir.path, 'expense_${DateTime.now().microsecondsSinceEpoch}$extension'));
+            await File(sourcePath).copy(destination.path);
+            setDialog(() => evidencePath = destination.path);
           },
           icon: const Icon(Icons.attach_file),
-          label: Text(evidencePath == null ? 'Lampirkan bukti (opsional)' : 'Bukti terlampir'),
+          label: Text(evidencePath == null ? 'Lampirkan foto bukti (opsional)' : 'Bukti: ${p.basename(evidencePath!)}'),
         ),
       ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan biaya'))],
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan biaya')),
+      ],
     )));
     final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
     if (ok != true || category.text.trim().isEmpty || value == null || value <= 0) return;
