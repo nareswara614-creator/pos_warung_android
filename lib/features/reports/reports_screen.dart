@@ -36,6 +36,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _totalExpenses = 0;
   int _totalReturns = 0;
   int _netProfit = 0;
+  double _netMargin = 0;
   int _transactionCount = 0;
   Map<String, int> _paymentTotals = {};
   List<MapEntry<String, int>> _fastMoving = [];
@@ -136,6 +137,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _totalExpenses = expenses;
         _totalReturns = returnAmount;
         _netProfit = profit - expenses;
+        _netMargin = sales <= 0 ? 0 : ((profit - expenses) / sales) * 100;
         _paymentTotals = paymentTotals;
         _fastMoving = fastMoving.take(5).toList();
         _slowMoving = slowMoving.take(5).toList();
@@ -600,6 +602,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 _summaryCard('Retur / refund', _rupiah.format(_totalReturns), Icons.assignment_return, Colors.deepOrange, 'Pengembalian dana penjualan'),
                 _summaryCard('Biaya operasional', _rupiah.format(_totalExpenses), Icons.money_off, Colors.orange, 'Tidak termasuk pembelian stok'),
                 _summaryCard('Laba bersih', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_netProfit), Icons.account_balance, Colors.teal, 'Laba kotor dikurangi biaya'),
+                _summaryCard('Margin bersih', _hasUnknownCost ? 'Belum lengkap' : '${_netMargin.toStringAsFixed(1)}%', Icons.percent, Colors.purple, 'Laba bersih dibanding omzet'),
                 Card(
                   elevation: 0,
                   child: Padding(
