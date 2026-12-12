@@ -161,7 +161,9 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
       ticket.text(DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now()), align: PrintAlign.center);
       ticket.separator();
       ticket.text('Terima kasih', align: PrintAlign.center);
-      ticket.emptyLines(3);
+      ticket.emptyLines();
+      ticket.emptyLines();
+      ticket.emptyLines();
       ticket.cut();
       await _manager.printTicket(ticket);
       await _manager.waitWriteComplete();
