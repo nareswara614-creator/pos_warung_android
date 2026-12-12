@@ -129,7 +129,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
           .fold<int>(0, (sum, m) => sum + m.amount);
       final paymentTotals = <String, int>{};
       for (final transaction in activeRows) {
-        paymentTotals[transaction.paymentMethod] = (paymentTotals[transaction.paymentMethod] ?? 0) + transaction.totalAmount;
+        // Payment-method totals represent money actually received at checkout.
+        // Any unpaid remainder is reported separately as a receivable and must
+        // not be counted as cash/transfer/QRIS collected yet.
+        paymentTotals[transaction.paymentMethod] =
+            (paymentTotals[transaction.paymentMethod] ?? 0) + transaction.paidAmount;
       }
       final supplierPaymentRows = await (widget.db.select(widget.db.supplierPayments)
             ..where((p) => p.storeId.equals(widget.storeId)))
