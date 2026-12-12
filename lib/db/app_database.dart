@@ -204,6 +204,8 @@ class PrinterSettings extends Table {
   Receivables,
   ReceivablePayments,
   CashMovements,
+  StoreProfiles,
+  PrinterSettings,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
