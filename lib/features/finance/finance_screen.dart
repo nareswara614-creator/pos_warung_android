@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -86,6 +87,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
       _stockMovements = stockMovements;
       _loading = false;
     });
+  }
+
+  String _newRequestId(String prefix) {
+    final random = Random.secure();
+    final suffix = List<int>.generate(8, (_) => random.nextInt(256))
+        .map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+    return '$prefix-${DateTime.now().microsecondsSinceEpoch}-$suffix';
   }
 
   Future<void> _addSupplier() async {
@@ -213,8 +221,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
       _message('Nominal pembayaran tidak sesuai total pembelian.'); return;
     }
     await widget.db.transaction(() async {
+      final purchaseRequestId = _newRequestId('purchase');
       final purchaseId = await widget.db.into(widget.db.purchases).insert(PurchasesCompanion.insert(
-        storeId: Value(widget.storeId), supplierId: Value(supplier?.id), invoiceNumber: Value(invoice.text.trim().isEmpty ? null : invoice.text.trim()),
+        requestId: Value(purchaseRequestId), storeId: Value(widget.storeId), supplierId: Value(supplier?.id), invoiceNumber: Value(invoice.text.trim().isEmpty ? null : invoice.text.trim()),
         paymentType: Value(paymentType), totalAmount: Value(total), paidAmount: Value(paidAmount),
         dueDate: Value(paymentType == 'credit' ? DateTime.now().add(const Duration(days: 30)) : null),
         notes: Value(notes.text.trim().isEmpty ? null : notes.text.trim()),
@@ -238,12 +247,12 @@ class _FinanceScreenState extends State<FinanceScreen> {
       ));
       if (paidAmount > 0) {
         await widget.db.into(widget.db.supplierPayments).insert(SupplierPaymentsCompanion.insert(
-          storeId: Value(widget.storeId), supplierId: Value(supplier?.id), purchaseId: Value(purchaseId),
+          requestId: Value(_newRequestId('supplier-payment')), storeId: Value(widget.storeId), supplierId: Value(supplier?.id), purchaseId: Value(purchaseId),
           amount: paidAmount, paymentMethod: Value(purchasePaymentMethod), notes: const Value('Pembayaran saat pembelian'),
         ));
         await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
           storeId: Value(widget.storeId), movementType: 'out', category: 'Pembayaran pembelian stok - $purchasePaymentMethod',
-          amount: paidAmount, referenceType: const Value('purchase'), referenceId: Value(purchaseId),
+          requestId: Value(_newRequestId('cash-purchase')), amount: paidAmount, referenceType: const Value('purchase'), referenceId: Value(purchaseId),
         ));
       }
     });
@@ -279,12 +288,12 @@ class _FinanceScreenState extends State<FinanceScreen> {
       await (widget.db.update(widget.db.purchases)..where((p) => p.id.equals(purchase.id))).write(
         PurchasesCompanion(paidAmount: Value(purchase.paidAmount + value)));
       await widget.db.into(widget.db.supplierPayments).insert(SupplierPaymentsCompanion.insert(
-        storeId: Value(widget.storeId), supplierId: Value(purchase.supplierId), purchaseId: Value(purchase.id),
+        requestId: Value(_newRequestId('supplier-payment')), storeId: Value(widget.storeId), supplierId: Value(purchase.supplierId), purchaseId: Value(purchase.id),
         amount: value, paymentMethod: Value(paymentMethod),
       ));
       await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
         storeId: Value(widget.storeId), movementType: 'out', category: 'Pelunasan utang pemasok - $paymentMethod',
-        amount: value, referenceType: const Value('purchase'), referenceId: Value(purchase.id),
+        requestId: Value(_newRequestId('cash-supplier')), amount: value, referenceType: const Value('purchase'), referenceId: Value(purchase.id),
       ));
     });
     await _load();
@@ -439,11 +448,11 @@ class _FinanceScreenState extends State<FinanceScreen> {
       await (widget.db.update(widget.db.receivables)..where((r) => r.id.equals(receivable.id))).write(
         ReceivablesCompanion(paidAmount: Value(paid), status: Value(paid >= receivable.originalAmount ? 'paid' : 'partial')));
       await widget.db.into(widget.db.receivablePayments).insert(ReceivablePaymentsCompanion.insert(
-        storeId: Value(widget.storeId), receivableId: receivable.id, amount: value, paymentMethod: Value(paymentMethod),
+        requestId: Value(_newRequestId('receivable-payment')), storeId: Value(widget.storeId), receivableId: receivable.id, amount: value, paymentMethod: Value(paymentMethod),
       ));
       await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
         storeId: Value(widget.storeId), movementType: 'in', category: 'Penerimaan piutang pelanggan - $paymentMethod',
-        amount: value, referenceType: const Value('receivable'), referenceId: Value(receivable.id),
+        requestId: Value(_newRequestId('cash-receivable')), amount: value, referenceType: const Value('receivable'), referenceId: Value(receivable.id),
       ));
     });
     await _load();
