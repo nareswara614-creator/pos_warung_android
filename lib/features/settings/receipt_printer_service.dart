@@ -83,7 +83,9 @@ class ReceiptPrinterService {
       ticket.text('Metode: ${_paymentLabel(paymentMethod)}');
       ticket.separator();
       ticket.text('Terima kasih telah berbelanja', align: PrintAlign.center);
-      ticket.emptyLines(3);
+      ticket.emptyLines();
+      ticket.emptyLines();
+      ticket.emptyLines();
       ticket.cut();
       await manager.printTicket(ticket);
       await manager.waitWriteComplete();
