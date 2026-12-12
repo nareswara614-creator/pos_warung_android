@@ -235,6 +235,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
           pw.Text('Dana keluar: ${_rupiah.format(_fundsOut)}'),
           pw.Text('Saldo akhir dana: ${_rupiah.format(_fundsClosing)}'),
           pw.SizedBox(height: 6),
+          pw.Text('PENERIMAAN PENJUALAN BERDASARKAN METODE'),
+          ..._paymentTotals.entries.map((e) => pw.Text('${_paymentLabel(e.key)}: ${_rupiah.format(e.value)}')),
           pw.Text('PENERIMAAN PIUTANG BERDASARKAN METODE'),
           ..._receivablePaymentTotals.entries.map((e) => pw.Text('${_paymentLabel(e.key)}: ${_rupiah.format(e.value)}')),
           pw.Text('PEMBAYARAN PEMASOK BERDASARKAN METODE'),
@@ -283,6 +285,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       sheet.appendRow([TextCellValue('Dana keluar'), IntCellValue(_fundsOut)]);
       sheet.appendRow([TextCellValue('Saldo akhir dana'), IntCellValue(_fundsClosing)]);
       sheet.appendRow([]);
+      sheet.appendRow([TextCellValue('Penerimaan penjualan berdasarkan metode')]);
+      for (final e in _paymentTotals.entries) { sheet.appendRow([TextCellValue(_paymentLabel(e.key)), IntCellValue(e.value)]); }
       sheet.appendRow([TextCellValue('Penerimaan piutang berdasarkan metode')]);
       for (final e in _receivablePaymentTotals.entries) { sheet.appendRow([TextCellValue(_paymentLabel(e.key)), IntCellValue(e.value)]); }
       sheet.appendRow([TextCellValue('Pembayaran pemasok berdasarkan metode')]);
