@@ -74,6 +74,12 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
     _message('Identitas toko tersimpan.');
   }
 
+  Future<void> _savePaperWidth(int width) async {
+    await widget.db.into(widget.db.printerSettings).insertOnConflictUpdate(
+      PrinterSettingsCompanion.insert(deviceId: _deviceId, paperWidth: Value(width)),
+    );
+  }
+
   Future<void> _scan() async {
     setState(() {
       _scanning = true;
@@ -217,7 +223,11 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
             DropdownMenuItem(value: 58, child: Text('58 mm')),
             DropdownMenuItem(value: 80, child: Text('80 mm')),
           ],
-          onChanged: (value) => setState(() => _paperWidth = value ?? 58),
+          onChanged: (value) {
+            final width = value ?? 58;
+            setState(() => _paperWidth = width);
+            _savePaperWidth(width);
+          },
         ),
         const SizedBox(height: 10),
         Row(children: [
