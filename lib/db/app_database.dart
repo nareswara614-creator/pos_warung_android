@@ -29,6 +29,9 @@ class Transactions extends Table {
   IntColumn get paidAmount => integer().withDefault(const Constant(0))();
   IntColumn get changeAmount => integer().withDefault(const Constant(0))();
   IntColumn get discountAmount => integer().withDefault(const Constant(0))();
+  TextColumn get paymentMethod => text().withDefault(const Constant('cash'))();
+  IntColumn get customerId => integer().nullable()();
+  DateTimeColumn get dueDate => dateTime().nullable()();
   TextColumn get status => text().withDefault(const Constant('completed'))();
   TextColumn get voidReason => text().nullable()();
   DateTimeColumn get voidedAt => dateTime().nullable()();
@@ -60,6 +63,111 @@ class StockMovements extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+
+class Suppliers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  TextColumn get name => text()();
+  TextColumn get phone => text().nullable()();
+  TextColumn get address => text().nullable()();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class Purchases extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  IntColumn get supplierId => integer().nullable()();
+  TextColumn get invoiceNumber => text().nullable()();
+  TextColumn get requestId => text().nullable()();
+  TextColumn get paymentType => text().withDefault(const Constant('cash'))();
+  TextColumn get status => text().withDefault(const Constant('received'))();
+  IntColumn get totalAmount => integer().withDefault(const Constant(0))();
+  IntColumn get paidAmount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get dueDate => dateTime().nullable()();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class PurchaseItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get purchaseId => integer().references(Purchases, #id, onDelete: KeyAction.cascade)();
+  IntColumn get productId => integer()();
+  TextColumn get productName => text()();
+  IntColumn get qty => integer()();
+  IntColumn get unitCost => integer()();
+  IntColumn get subtotal => integer()();
+}
+
+class SupplierPayments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  IntColumn get supplierId => integer().nullable()();
+  IntColumn get purchaseId => integer().nullable()();
+  TextColumn get requestId => text().nullable()();
+  IntColumn get amount => integer()();
+  TextColumn get paymentMethod => text().withDefault(const Constant('cash'))();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class Expenses extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  TextColumn get category => text()();
+  IntColumn get amount => integer()();
+  TextColumn get notes => text().nullable()();
+  TextColumn get evidencePath => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class Customers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  TextColumn get name => text()();
+  TextColumn get phone => text().nullable()();
+  TextColumn get address => text().nullable()();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class Receivables extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  IntColumn get customerId => integer().nullable()();
+  IntColumn get transactionId => integer().nullable()();
+  TextColumn get invoiceCode => text()();
+  IntColumn get originalAmount => integer()();
+  IntColumn get paidAmount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get dueDate => dateTime().nullable()();
+  TextColumn get status => text().withDefault(const Constant('open'))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class ReceivablePayments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  IntColumn get receivableId => integer().references(Receivables, #id, onDelete: KeyAction.cascade)();
+  TextColumn get requestId => text().nullable()();
+  IntColumn get amount => integer()();
+  TextColumn get paymentMethod => text().withDefault(const Constant('cash'))();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class CashMovements extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  TextColumn get movementType => text()();
+  TextColumn get category => text()();
+  IntColumn get amount => integer()();
+  TextColumn get referenceType => text().nullable()();
+  IntColumn get referenceId => integer().nullable()();
+  TextColumn get requestId => text().nullable()();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 @DriftDatabase(tables: [
   Products,
   Transactions,
@@ -71,7 +179,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openDefaultConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -99,6 +207,24 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(
               'CREATE UNIQUE INDEX IF NOT EXISTS transactions_request_id_unique ON transactions (request_id)',
             );
+          }
+          if (from < 6) {
+            await m.addColumn(transactions, transactions.paymentMethod);
+            await m.addColumn(transactions, transactions.customerId);
+            await m.addColumn(transactions, transactions.dueDate);
+            await m.createTable(suppliers);
+            await m.createTable(purchases);
+            await m.createTable(purchaseItems);
+            await m.createTable(supplierPayments);
+            await m.createTable(expenses);
+            await m.createTable(customers);
+            await m.createTable(receivables);
+            await m.createTable(receivablePayments);
+            await m.createTable(cashMovements);
+            await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS purchases_request_id_unique ON purchases (request_id)');
+            await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS supplier_payments_request_id_unique ON supplier_payments (request_id)');
+            await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS receivable_payments_request_id_unique ON receivable_payments (request_id)');
+            await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS cash_movements_request_id_unique ON cash_movements (request_id)');
           }
         },
         beforeOpen: (details) async {
