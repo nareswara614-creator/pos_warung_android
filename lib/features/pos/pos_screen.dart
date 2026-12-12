@@ -102,6 +102,47 @@ class _PosScreenState extends State<PosScreen> {
     });
   }
 
+  Future<void> _editCartQuantity(Product product, int currentQty) async {
+    final controller = TextEditingController(text: currentQty.toString());
+    final entered = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Ubah jumlah ${product.name}'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'Jumlah barang',
+            helperText: 'Masukkan 0 sampai ${product.stock} (0 untuk hapus)',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () {
+              final value = int.tryParse(controller.text.trim());
+              if (value == null || value < 0 || value > product.stock) return;
+              Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || entered == null) return;
+    setState(() {
+      _pendingRequestId = null;
+      if (entered == 0) {
+        _cart.remove(product.id);
+      } else {
+        final item = _cart[product.id];
+        if (item != null) item.qty = entered;
+      }
+    });
+  }
   Future<void> _openBarcodeScanner() async {
     final result = await Navigator.of(context).push<ScanResult>(
       MaterialPageRoute(
@@ -474,7 +515,14 @@ class _PosScreenState extends State<PosScreen> {
                                 });
                               },
                             ),
-                            Text('$inCart', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => _editCartQuantity(p, inCart),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                child: Text('$inCart', style: const TextStyle(fontWeight: FontWeight.bold, decoration: TextDecoration.underline)),
+                              ),
+                            ),
                             IconButton(
                               icon: const Icon(Icons.add_circle_outline),
                               onPressed: () => _addToCart(p),
