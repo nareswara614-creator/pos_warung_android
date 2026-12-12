@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';\nimport 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../db/app_database.dart';
@@ -24,7 +25,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
   List<ReceivablePayment> _receivablePayments = [];
   List<Receivable> _receivables = [];
   List<Customer> _customers = [];
-  List<CashMovement> _cash = [];\n  List<StockMovement> _stockMovements = [];
+  List<CashMovement> _cash = [];
+  List<StockMovement> _stockMovements = [];
 
   @override
   void initState() {
@@ -60,7 +62,11 @@ class _FinanceScreenState extends State<FinanceScreen> {
           ..where((p) => p.storeId.equals(widget.storeId))
           ..orderBy([(p) => OrderingTerm.desc(p.createdAt)])
           ..limit(30)).get();
-    final stockMovements = await (widget.db.select(widget.db.stockMovements)\n          ..where((m) => m.storeId.equals(widget.storeId))\n          ..orderBy([(m) => OrderingTerm.desc(m.createdAt)])\n          ..limit(40)).get();\n    final cash = await (widget.db.select(widget.db.cashMovements)
+    final stockMovements = await (widget.db.select(widget.db.stockMovements)
+          ..where((m) => m.storeId.equals(widget.storeId))
+          ..orderBy([(m) => OrderingTerm.desc(m.createdAt)])
+          ..limit(40)).get();
+    final cash = await (widget.db.select(widget.db.cashMovements)
           ..where((m) => m.storeId.equals(widget.storeId))
           ..orderBy([(m) => OrderingTerm.desc(m.createdAt)])).get();
     if (!mounted) return;
@@ -73,7 +79,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
       _receivablePayments = receivablePayments;
       _receivables = receivables;
       _customers = customers;
-      _cash = cash;\n      _stockMovements = stockMovements;
+      _cash = cash;
+      _stockMovements = stockMovements;
       _loading = false;
     });
   }
@@ -176,7 +183,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
     )));
     final q = int.tryParse(qty.text);
     final unitCost = int.tryParse(cost.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    final totalPreview = (int.tryParse(qty.text) ?? 0) * (int.tryParse(cost.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);\n    final paidAmount = paymentType == 'cash' && paid.text.trim().isEmpty ? totalPreview : (int.tryParse(paid.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
+    final totalPreview = (int.tryParse(qty.text) ?? 0) * (int.tryParse(cost.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
+    final paidAmount = paymentType == 'cash' && paid.text.trim().isEmpty ? totalPreview : (int.tryParse(paid.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
     if (ok != true) return;
     if (q == null || q <= 0 || unitCost == null || unitCost <= 0) { _message('Jumlah dan harga modal harus lebih dari nol.'); return; }
     final total = q * unitCost;
@@ -401,7 +409,14 @@ class _FinanceScreenState extends State<FinanceScreen> {
     return null;
   }
 
-  String? _supplierName(int? id) {\n    for (final supplier in _suppliers) {\n      if (supplier.id == id) return supplier.name;\n    }\n    return null;\n  }\n\n  void _message(String value) {
+  String? _supplierName(int? id) {
+    for (final supplier in _suppliers) {
+      if (supplier.id == id) return supplier.name;
+    }
+    return null;
+  }
+
+  void _message(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
@@ -410,7 +425,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final paidIn = _cash.where((m) => m.movementType == 'in').fold<int>(0, (s, m) => s + m.amount);
     final paidOut = _cash.where((m) => m.movementType == 'out').fold<int>(0, (s, m) => s + m.amount);
     final receivableBalance = _receivables.fold<int>(0, (s, r) => s + r.originalAmount - r.paidAmount);
-    final payableBalance = _purchases.fold<int>(0, (s, p) => s + p.totalAmount - p.paidAmount);\n    final inventoryValue = _products.fold<int>(0, (sum, p) => sum + p.stock * p.costPrice);
+    final payableBalance = _purchases.fold<int>(0, (s, p) => s + p.totalAmount - p.paidAmount);
+    final inventoryValue = _products.fold<int>(0, (sum, p) => sum + p.stock * p.costPrice);
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.all(12), children: [
@@ -424,7 +440,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
               _metric('Kas keluar tercatat', _money.format(paidOut), Icons.north_east, Colors.orange),
               _metric('Sisa piutang', _money.format(receivableBalance), Icons.people_alt_outlined, Colors.blue),
               _metric('Sisa utang pemasok', _money.format(payableBalance), Icons.store_outlined, Colors.deepOrange),
-              _metric('Saldo kas bersih', _money.format(paidIn - paidOut), Icons.account_balance, Colors.teal),\n              _metric('Nilai modal stok', _money.format(inventoryValue), Icons.inventory_2, Colors.indigo),
+              _metric('Saldo kas bersih', _money.format(paidIn - paidOut), Icons.account_balance, Colors.teal),
+              _metric('Nilai modal stok', _money.format(inventoryValue), Icons.inventory_2, Colors.indigo),
             ]),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -432,7 +449,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
             OutlinedButton.icon(onPressed: _addSupplier, icon: const Icon(Icons.store), label: const Text('Pemasok')),
             OutlinedButton.icon(onPressed: _addExpense, icon: const Icon(Icons.receipt_long), label: const Text('Biaya')),
             OutlinedButton.icon(onPressed: _addReceivable, icon: const Icon(Icons.person_add_alt), label: const Text('Piutang')),
-            OutlinedButton.icon(onPressed: _addCashMovement, icon: const Icon(Icons.account_balance_wallet), label: const Text('Kas / Modal')),\n            OutlinedButton.icon(onPressed: _adjustStock, icon: const Icon(Icons.fact_check), label: const Text('Stok opname')),
+            OutlinedButton.icon(onPressed: _addCashMovement, icon: const Icon(Icons.account_balance_wallet), label: const Text('Kas / Modal')),
+            OutlinedButton.icon(onPressed: _adjustStock, icon: const Icon(Icons.fact_check), label: const Text('Stok opname')),
           ]),
           const SizedBox(height: 12),
           _section('Riwayat pembelian & utang'),
@@ -481,7 +499,14 @@ class _FinanceScreenState extends State<FinanceScreen> {
             dense: true, title: Text(e.category), subtitle: Text('${DateFormat('dd/MM/yy HH:mm').format(e.createdAt)}${e.evidencePath == null ? '' : ' • Ada bukti'}'),
             trailing: Text(_money.format(e.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
           )),
-          _section('Pergerakan stok terbaru'),\n          if (_stockMovements.isEmpty) const ListTile(title: Text('Belum ada pergerakan stok.'))\n          else ..._stockMovements.take(20).map((m) => ListTile(\n            dense: true, leading: Icon(m.qtyDelta >= 0 ? Icons.add_box_outlined : Icons.indeterminate_check_box_outlined),\n            title: Text(m.productName), subtitle: Text('${m.reason} • ${DateFormat('dd/MM/yy HH:mm').format(m.createdAt)}'),\n            trailing: Text('${m.qtyDelta > 0 ? '+' : ''}${m.qtyDelta}'),\n          )),\n          _section('Arus kas terbaru'),
+          _section('Pergerakan stok terbaru'),
+          if (_stockMovements.isEmpty) const ListTile(title: Text('Belum ada pergerakan stok.'))
+          else ..._stockMovements.take(20).map((m) => ListTile(
+            dense: true, leading: Icon(m.qtyDelta >= 0 ? Icons.add_box_outlined : Icons.indeterminate_check_box_outlined),
+            title: Text(m.productName), subtitle: Text('${m.reason} • ${DateFormat('dd/MM/yy HH:mm').format(m.createdAt)}'),
+            trailing: Text('${m.qtyDelta > 0 ? '+' : ''}${m.qtyDelta}'),
+          )),
+          _section('Arus kas terbaru'),
           if (_cash.isEmpty) const ListTile(title: Text('Belum ada pergerakan kas tercatat.'))
           else ..._cash.take(30).map((m) => ListTile(
             dense: true, leading: Icon(m.movementType == 'in' ? Icons.arrow_downward : Icons.arrow_upward,
