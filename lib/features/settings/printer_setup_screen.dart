@@ -157,22 +157,20 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
     setState(() => _working = true);
     try {
       final ticket = await Ticket.create(_paperWidth == 58 ? PaperSize.mm58 : PaperSize.mm80);
-      ticket.text(_storeName.text.trim().isEmpty ? 'POS WARUNG' : _storeName.text.trim(),
-        align: PrintAlign.center, style: const PrintTextStyle(bold: true));
+      ticket.text(_storeName.text.trim().isEmpty ? 'POS WARUNG' : _storeName.text.trim());
       if (_storeAddress.text.trim().isNotEmpty) {
         await ticket.textRaster(_storeAddress.text.trim(), align: PrintAlign.center);
       }
       ticket.separator();
-      ticket.text('TES CETAK BERHASIL', align: PrintAlign.center);
-      ticket.text(DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now()), align: PrintAlign.center);
+      ticket.text('TES CETAK BERHASIL');
+      ticket.text(DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now()));
       ticket.separator();
-      ticket.text('Terima kasih', align: PrintAlign.center);
+      ticket.text('Terima kasih');
       ticket.emptyLines();
       ticket.emptyLines();
       ticket.emptyLines();
       ticket.cut();
       await _manager.printTicket(ticket);
-      await _manager.waitWriteComplete();
       _message('Tes cetak berhasil.');
     } catch (error) {
       _message('Tes cetak gagal: $error');
