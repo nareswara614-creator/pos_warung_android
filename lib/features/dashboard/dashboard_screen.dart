@@ -20,6 +20,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _todayCount = 0;
   int _todayItems = 0;
   int _lowStockCount = 0;
+  int _totalStockCost = 0;
+  int _estimatedStockProfit = 0;
   List<MapEntry<String, int>> _topProducts = [];
   List<Transaction> _recent = [];
   List<Product> _lowStock = [];
@@ -40,7 +42,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ..where((t) => t.storeId.equals(widget.storeId)))
           .get();
       final today = allTransactions
-          .where((t) => !t.createdAt.isBefore(start) && t.createdAt.isBefore(end))
+          .where((t) => t.status == 'completed' && !t.createdAt.isBefore(start) && t.createdAt.isBefore(end))
           .toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       final products = await (widget.db.select(widget.db.products)
@@ -71,6 +73,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _todayItems = totalQty;
         _lowStock = low;
         _lowStockCount = products.where((p) => p.stock <= 5).length;
+        _totalStockCost = products.fold(0, (sum, p) => sum + (p.costPrice > 0 && p.stock > 0 ? p.stock * p.costPrice : 0));
+        _estimatedStockProfit = products.fold(0, (sum, p) => sum + (p.costPrice > 0 && p.stock > 0 ? p.stock * (p.sellPrice - p.costPrice) : 0));
         _topProducts = top.take(5).toList();
         _recent = today.take(5).toList();
         _loading = false;
@@ -137,6 +141,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _metricCard('Transaksi', '$_todayCount', Icons.receipt_long, Colors.blue, 'Nota berhasil tersimpan'),
                 _metricCard('Barang terjual', '$_todayItems', Icons.shopping_bag_outlined, Colors.deepPurple, 'Jumlah unit hari ini'),
                 _metricCard('Stok menipis', '$_lowStockCount', Icons.warning_amber_rounded, Colors.orange, 'Stok 5 atau kurang'),
+                _metricCard('Total modal stok', _rupiah.format(_totalStockCost), Icons.account_balance_wallet_outlined, Colors.indigo, 'Barang dengan harga modal terisi'),
+                _metricCard('Estimasi profit stok', _rupiah.format(_estimatedStockProfit), Icons.trending_up, Colors.green, 'Estimasi dari barang dengan modal terisi'),
               ],
             ),
             _sectionTitle('Produk terlaris hari ini', Icons.trending_up),
