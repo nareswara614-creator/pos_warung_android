@@ -400,6 +400,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _cancelTransaction(Transaction transaction) async {
     if (transaction.status != 'completed') return;
+    final priorReturns = await (widget.db.select(widget.db.salesReturns)
+          ..where((r) => r.transactionId.equals(transaction.id)))
+        .get();
+    if (priorReturns.isNotEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nota yang sudah memiliki retur tidak dapat dibatalkan penuh.')),
+      );
+      return;
+    }
     final reasonCtrl = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -472,6 +481,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           );
         }
+        await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+          storeId: Value(widget.storeId), movementType: 'out',
+          category: 'Pengembalian dana pembatalan penjualan',
+          amount: transaction.totalAmount,
+          referenceType: const Value('transaction'),
+          referenceId: Value(transaction.id),
+          notes: Value('Pembatalan ${transaction.invoiceCode}'),
+        ));
       });
       await _load();
       if (mounted) {
