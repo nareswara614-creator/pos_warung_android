@@ -126,6 +126,7 @@ class _HomeShellState extends State<HomeShell> {
         destinations: widget.lanClientMode
             ? const [
                 NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                NavigationDestination(icon: Icon(Icons.account_balance_outlined), label: 'Keuangan'),
                 NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
               ]
             : const [
