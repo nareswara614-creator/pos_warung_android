@@ -85,6 +85,11 @@ class _LanFinanceScreenState extends State<LanFinanceScreen> {
       return sum + (total - paid).clamp(0, total).toInt();
     });
     final expenses = _sum('expenses', 'amount');
+    final inventoryValue = _rows('products').fold<int>(0, (sum, row) {
+      final stock = (row['stock'] as num?)?.toInt() ?? 0;
+      final cost = (row['costPrice'] as num?)?.toInt() ?? 0;
+      return sum + stock * cost;
+    });
 
     return Scaffold(
       body: RefreshIndicator(
@@ -118,11 +123,12 @@ class _LanFinanceScreenState extends State<LanFinanceScreen> {
                 ),
               ),
             if (_snapshot != null) ...[
-              _metric('Kas masuk', cashIn, Icons.south_west),
-              _metric('Kas keluar', cashOut, Icons.north_east),
+              _metric('Kas masuk (akumulasi)', cashIn, Icons.south_west),
+              _metric('Kas keluar (akumulasi)', cashOut, Icons.north_east),
               _metric('Piutang tersisa', receivables, Icons.account_balance_wallet_outlined),
               _metric('Utang pemasok tersisa', payables, Icons.storefront_outlined),
-              _metric('Total biaya operasional', expenses, Icons.receipt_long),
+              _metric('Biaya operasional tercatat', expenses, Icons.receipt_long),
+              _metric('Nilai modal stok', inventoryValue, Icons.inventory_2_outlined),
               const SizedBox(height: 8),
               Text('Data tercatat', style: Theme.of(context).textTheme.titleMedium),
               Card(
