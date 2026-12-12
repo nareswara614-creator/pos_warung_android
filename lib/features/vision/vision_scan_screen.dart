@@ -69,9 +69,10 @@ class _VisionScanScreenState extends State<VisionScanScreen> {
       );
       final controller = CameraController(
         backCamera,
-        ResolutionPreset.medium,
+        // Preset rendah lebih kompatibel dengan perangkat Android yang
+        // bermasalah merender texture preview pada resolusi menengah.
+        ResolutionPreset.low,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
       );
       _cameraController = controller;
       await controller.initialize();
