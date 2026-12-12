@@ -38,6 +38,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _netProfit = 0;
   int _transactionCount = 0;
   Map<String, int> _paymentTotals = {};
+  List<MapEntry<String, int>> _fastMoving = [];
+  List<MapEntry<String, int>> _slowMoving = [];
   bool _hasUnknownCost = false;
   List<Transaction> _transactions = [];
   Map<int, List<TransactionItem>> _itemsByTransaction = {};
@@ -107,6 +109,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
       for (final transaction in activeRows) {
         paymentTotals[transaction.paymentMethod] = (paymentTotals[transaction.paymentMethod] ?? 0) + transaction.totalAmount;
       }
+      final movementQty = <String, int>{};
+      for (final item in items) {
+        movementQty[item.productName] = (movementQty[item.productName] ?? 0) + item.qty;
+      }
+      final fastMoving = movementQty.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+      final slowMoving = movementQty.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
       final sales = activeRows.fold(0, (sum, t) => sum + t.totalAmount) - returnAmount;
       final discounts = activeRows.fold(0, (sum, t) => sum + t.discountAmount);
       final knownCostItems = items.where((item) => item.unitCost > 0).toList();
@@ -129,6 +137,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _totalReturns = returnAmount;
         _netProfit = profit - expenses;
         _paymentTotals = paymentTotals;
+        _fastMoving = fastMoving.take(5).toList();
+        _slowMoving = slowMoving.take(5).toList();
         _transactionCount = activeRows.length;
         _hasUnknownCost = items.any((item) => item.unitCost <= 0);
         _loading = false;
@@ -494,6 +504,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
+  Widget _movementBar(MapEntry<String, int> entry, int maxValue) {
+    final ratio = maxValue <= 0 ? 0.0 : (entry.value / maxValue).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Expanded(flex: 5, child: Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Expanded(flex: 4, child: LinearProgressIndicator(value: ratio)),
+        const SizedBox(width: 8),
+        SizedBox(width: 30, child: Text('${entry.value}', textAlign: TextAlign.end)),
+      ]),
+    );
+  }
+
   Widget _summaryCard(String title, String value, IconData icon, Color color, String note) {
     return Card(
       elevation: 0,
@@ -610,6 +633,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 title: Text(_paymentLabel(entry.key)),
                 trailing: Text(_rupiah.format(entry.value), style: const TextStyle(fontWeight: FontWeight.w600)),
               )),
+            const SizedBox(height: 12),
+            const Text('Pergerakan produk', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            if (_fastMoving.isEmpty)
+              const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada data pergerakan barang.'))
+            else ...[
+              const Text('Terlaris / cepat bergerak', style: TextStyle(fontWeight: FontWeight.w600)),
+              ..._fastMoving.map((entry) => _movementBar(entry, _fastMoving.first.value)),
+              const SizedBox(height: 6),
+              const Text('Paling lambat bergerak', style: TextStyle(fontWeight: FontWeight.w600)),
+              ..._slowMoving.map((entry) => _movementBar(entry, _fastMoving.first.value)),
+            ],
             if (_hasUnknownCost)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
