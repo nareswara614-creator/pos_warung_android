@@ -7,6 +7,7 @@ import 'package:pdf/pdf.dart';
 import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
 import '../../db/app_database.dart';
+import '../settings/receipt_printer_service.dart';
 
 class ReportsScreen extends StatefulWidget {
   final AppDatabase db;
@@ -215,6 +216,32 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Ekspor laporan gagal: $error')),
     );
+  }
+
+  Future<void> _reprintReceipt(Transaction transaction) async {
+    final items = _itemsByTransaction[transaction.id] ?? [];
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Rincian barang tidak tersedia untuk nota ini.')));
+      return;
+    }
+    final subtotal = items.fold<int>(0, (sum, item) => sum + item.subtotal);
+    final error = await ReceiptPrinterService(widget.db, deviceId: 'main').printReceipt(
+      storeId: widget.storeId,
+      fallbackStoreName: 'Warung POS',
+      invoice: transaction.invoiceCode,
+      items: items.map((item) => {'name': item.productName, 'qty': item.qty, 'price': item.unitPrice, 'subtotal': item.subtotal}).toList(),
+      subtotal: subtotal,
+      discount: transaction.discountAmount,
+      total: transaction.totalAmount,
+      paid: transaction.paidAmount,
+      change: transaction.changeAmount,
+      paymentMethod: transaction.paymentMethod,
+      createdAt: transaction.createdAt,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(error == null ? 'Struk berhasil dicetak ulang.' : 'Transaksi tetap tersimpan. Cetak ulang gagal: $error'),
+    ));
   }
 
   Future<void> _cancelTransaction(Transaction transaction) async {
@@ -519,6 +546,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               const Text('Diskon'),
                               Text('-${_rupiah.format(t.discountAmount)}'),
                             ],
+                          ),
+                        ),
+                      if (t.status == 'completed')
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _reprintReceipt(t),
+                              icon: const Icon(Icons.print),
+                              label: const Text('Cetak ulang struk'),
+                            ),
                           ),
                         ),
                       if ((_itemsByTransaction[t.id] ?? []).isEmpty)
