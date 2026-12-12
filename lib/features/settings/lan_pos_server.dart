@@ -146,6 +146,10 @@ class LanPosServer {
         });
         return;
       }
+      if (request.method == 'GET' && path == '/v1/finance/snapshot') {
+        await _write(response, HttpStatus.ok, await _financeSnapshot());
+        return;
+      }
       if (request.method == 'GET' && path == '/v1/products') {
         final products = await (db.select(db.products)
               ..where((p) => p.storeId.equals('store_01'))
@@ -185,6 +189,77 @@ class LanPosServer {
         try { await response.close(); } catch (_) {}
       }
     }
+  }
+
+  Future<Map<String, dynamic>> _financeSnapshot() async {
+    final suppliers = await db.select(db.suppliers).get();
+    final purchases = await db.select(db.purchases).get();
+    final purchaseItems = await db.select(db.purchaseItems).get();
+    final supplierPayments = await db.select(db.supplierPayments).get();
+    final expenses = await db.select(db.expenses).get();
+    final customers = await db.select(db.customers).get();
+    final receivables = await db.select(db.receivables).get();
+    final receivablePayments = await db.select(db.receivablePayments).get();
+    final cashMovements = await db.select(db.cashMovements).get();
+    final stockMovements = await db.select(db.stockMovements).get();
+
+    String? date(DateTime? value) => value?.toIso8601String();
+    return {
+      'schemaVersion': 1,
+      'generatedAt': DateTime.now().toIso8601String(),
+      'suppliers': suppliers.map((v) => {
+        'id': v.id, 'name': v.name, 'phone': v.phone, 'address': v.address,
+        'notes': v.notes, 'createdAt': date(v.createdAt),
+      }).toList(),
+      'purchases': purchases.map((v) => {
+        'id': v.id, 'supplierId': v.supplierId, 'invoiceNumber': v.invoiceNumber,
+        'paymentType': v.paymentType, 'status': v.status, 'totalAmount': v.totalAmount,
+        'paidAmount': v.paidAmount, 'dueDate': date(v.dueDate), 'notes': v.notes,
+        'createdAt': date(v.createdAt),
+      }).toList(),
+      'purchaseItems': purchaseItems.map((v) => {
+        'id': v.id, 'purchaseId': v.purchaseId, 'productId': v.productId,
+        'productName': v.productName, 'qty': v.qty, 'unitCost': v.unitCost,
+        'subtotal': v.subtotal,
+      }).toList(),
+      'supplierPayments': supplierPayments.map((v) => {
+        'id': v.id, 'supplierId': v.supplierId, 'purchaseId': v.purchaseId,
+        'amount': v.amount, 'paymentMethod': v.paymentMethod, 'notes': v.notes,
+        'createdAt': date(v.createdAt),
+      }).toList(),
+      'expenses': expenses.map((v) => {
+        'id': v.id, 'category': v.category, 'amount': v.amount,
+        'notes': v.notes, 'hasEvidence': v.evidencePath != null && v.evidencePath!.isNotEmpty,
+        'createdAt': date(v.createdAt),
+      }).toList(),
+      'customers': customers.map((v) => {
+        'id': v.id, 'name': v.name, 'phone': v.phone, 'address': v.address,
+        'notes': v.notes, 'createdAt': date(v.createdAt),
+      }).toList(),
+      'receivables': receivables.map((v) => {
+        'id': v.id, 'customerId': v.customerId, 'transactionId': v.transactionId,
+        'invoiceCode': v.invoiceCode, 'originalAmount': v.originalAmount,
+        'paidAmount': v.paidAmount, 'dueDate': date(v.dueDate),
+        'status': v.status, 'createdAt': date(v.createdAt),
+      }).toList(),
+      'receivablePayments': receivablePayments.map((v) => {
+        'id': v.id, 'receivableId': v.receivableId, 'amount': v.amount,
+        'paymentMethod': v.paymentMethod, 'notes': v.notes,
+        'createdAt': date(v.createdAt),
+      }).toList(),
+      'cashMovements': cashMovements.map((v) => {
+        'id': v.id, 'movementType': v.movementType, 'category': v.category,
+        'amount': v.amount, 'referenceType': v.referenceType,
+        'referenceId': v.referenceId, 'notes': v.notes,
+        'createdAt': date(v.createdAt),
+      }).toList(),
+      'stockMovements': stockMovements.map((v) => {
+        'id': v.id, 'productId': v.productId, 'productName': v.productName,
+        'qtyDelta': v.qtyDelta, 'stockBefore': v.stockBefore,
+        'stockAfter': v.stockAfter, 'reason': v.reason,
+        'deviceId': v.deviceId, 'createdAt': date(v.createdAt),
+      }).toList(),
+    };
   }
 
   bool _authorized(HttpRequest request) {
