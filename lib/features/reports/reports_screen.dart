@@ -1,4 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
 import '../../db/app_database.dart';
 
@@ -21,6 +27,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   final _dateFmt = DateFormat('dd MMM yyyy HH:mm');
   String _period = 'today';
   bool _loading = true;
+  bool _exporting = false;
+  List<Transaction> _exportTransactions = [];
   int _totalSales = 0;
   int _totalCost = 0;
   int _grossProfit = 0;
@@ -101,6 +109,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (!mounted) return;
       setState(() {
         _transactions = rows.take(50).toList();
+        _exportTransactions = rows;
         _itemsByTransaction = groupedItems;
         _totalSales = sales;
         _totalCost = cost;
@@ -125,6 +134,87 @@ class _ReportsScreenState extends State<ReportsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _exportPdf() async {
+    setState(() => _exporting = true);
+    try {
+      final document = pw.Document();
+      document.addPage(pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        build: (context) => [
+          pw.Text('Laporan POS Warung', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 6),
+          pw.Text('Periode: $_periodLabel'),
+          pw.SizedBox(height: 12),
+          pw.Text('Omzet: ${_rupiah.format(_totalSales)}'),
+          pw.Text('Modal barang terjual: ${_rupiah.format(_totalCost)}'),
+          pw.Text('Laba kotor: ${_hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_grossProfit)}'),
+          pw.Text('Biaya operasional: ${_rupiah.format(_totalExpenses)}'),
+          pw.Text('Laba bersih: ${_hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_netProfit)}'),
+          pw.SizedBox(height: 14),
+          pw.TableHelper.fromTextArray(
+            headers: ['Nota', 'Tanggal', 'Pembayaran', 'Total', 'Status'],
+            data: _exportTransactions.map((t) => [
+              t.invoiceCode,
+              _dateFmt.format(t.createdAt),
+              _paymentLabel(t.paymentMethod),
+              _rupiah.format(t.totalAmount),
+              t.status == 'completed' ? 'Selesai' : 'Dibatalkan',
+            ]).toList(),
+          ),
+        ],
+      ));
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/laporan_pos_${DateTime.now().millisecondsSinceEpoch}.pdf');
+      await file.writeAsBytes(await document.save(), flush: true);
+      await Share.shareXFiles([XFile(file.path)], text: 'Laporan POS Warung - $_periodLabel');
+    } catch (error) {
+      _showExportError(error);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _exportExcel() async {
+    setState(() => _exporting = true);
+    try {
+      final excel = Excel.createExcel();
+      final sheet = excel['Laporan'];
+      sheet.appendRow([TextCellValue('Laporan POS Warung - $_periodLabel')]);
+      sheet.appendRow([TextCellValue('Omzet'), IntCellValue(_totalSales)]);
+      sheet.appendRow([TextCellValue('Modal barang terjual'), IntCellValue(_totalCost)]);
+      sheet.appendRow([TextCellValue('Laba kotor'), IntCellValue(_grossProfit)]);
+      sheet.appendRow([TextCellValue('Biaya operasional'), IntCellValue(_totalExpenses)]);
+      sheet.appendRow([TextCellValue('Laba bersih'), IntCellValue(_netProfit)]);
+      sheet.appendRow([]);
+      sheet.appendRow(['Nota', 'Tanggal', 'Metode pembayaran', 'Total', 'Status'].map((v) => TextCellValue(v)).toList());
+      for (final t in _exportTransactions) {
+        sheet.appendRow([
+          TextCellValue(t.invoiceCode),
+          TextCellValue(_dateFmt.format(t.createdAt)),
+          TextCellValue(_paymentLabel(t.paymentMethod)),
+          IntCellValue(t.totalAmount),
+          TextCellValue(t.status),
+        ]);
+      }
+      final bytes = excel.encode();
+      if (bytes == null) throw StateError('File Excel gagal dibuat.');
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/laporan_pos_${DateTime.now().millisecondsSinceEpoch}.xlsx');
+      await file.writeAsBytes(bytes, flush: true);
+      await Share.shareXFiles([XFile(file.path)], text: 'Laporan POS Warung - $_periodLabel');
+    } catch (error) {
+      _showExportError(error);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  void _showExportError(Object error) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Ekspor laporan gagal: $error')),
+    );
   }
 
   Future<void> _cancelTransaction(Transaction transaction) async {
@@ -296,6 +386,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           const SizedBox(height: 8),
           Text(_periodLabel, style: TextStyle(color: Colors.grey.shade700)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            OutlinedButton.icon(onPressed: _exporting ? null : _exportPdf, icon: const Icon(Icons.picture_as_pdf), label: const Text('Ekspor PDF')),
+            OutlinedButton.icon(onPressed: _exporting ? null : _exportExcel, icon: const Icon(Icons.table_view), label: const Text('Ekspor Excel')),
+            if (_exporting) const Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+          ]),
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(32),
