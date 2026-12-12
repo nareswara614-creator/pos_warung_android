@@ -358,6 +358,7 @@ class LanPosServer {
           await db.into(db.receivables).insert(ReceivablesCompanion.insert(
             storeId: const Value('store_01'), transactionId: Value(transactionId),
             invoiceCode: invoice, originalAmount: total - paid,
+            requestId: Value('$requestId:receivable'),
             dueDate: Value(DateTime.now().add(const Duration(days: 30))),
           ));
         }
