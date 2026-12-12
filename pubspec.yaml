@@ -21,6 +21,7 @@ dependencies:
   share_plus: ^10.1.4
   pdf: ^3.11.3
   excel: ^4.0.6
+  unified_esc_pos_printer: ^3.4.0
   file_picker: ^8.1.6
   flutter_secure_storage: ^9.2.4
 
