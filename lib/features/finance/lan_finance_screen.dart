@@ -50,7 +50,7 @@ class _LanFinanceScreenState extends State<LanFinanceScreen> {
       _rows(key).fold<int>(0, (total, row) {
         final original = (row[totalField] as num?)?.toInt() ?? 0;
         final paid = (row[paidField] as num?)?.toInt() ?? 0;
-        return total + (original - paid).clamp(0, original);
+        return total + (original - paid).clamp(0, original).toInt();
       });
 
   String _money(int value) {
@@ -82,7 +82,7 @@ class _LanFinanceScreenState extends State<LanFinanceScreen> {
     final payables = _rows('purchases').fold<int>(0, (sum, row) {
       final total = (row['totalAmount'] as num?)?.toInt() ?? 0;
       final paid = (row['paidAmount'] as num?)?.toInt() ?? 0;
-      return sum + (total - paid).clamp(0, total);
+      return sum + (total - paid).clamp(0, total).toInt();
     });
     final expenses = _sum('expenses', 'amount');
 
