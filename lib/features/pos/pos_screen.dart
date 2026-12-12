@@ -442,12 +442,18 @@ class _PosScreenState extends State<PosScreen> {
           ),
         );
       }
+      await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+        storeId: Value(widget.storeId), movementType: 'in', category: 'Penjualan - $paymentMethod',
+        amount: total, referenceType: const Value('transaction'), referenceId: Value(trxId),
+      ));
+      if (paid < total) {
+        await widget.db.into(widget.db.receivables).insert(ReceivablesCompanion.insert(
+          storeId: Value(widget.storeId), transactionId: Value(trxId),
+          invoiceCode: invoice, originalAmount: total - paid,
+          dueDate: Value(DateTime.now().add(const Duration(days: 30))),
+        ));
+      }
     });
-
-    await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-      storeId: Value(widget.storeId), movementType: 'in', category: 'Penjualan - $paymentMethod',
-      amount: total, referenceType: const Value('transaction'), referenceId: Value(trxId),
-    ));
 
     await _printReceiptSafely(
       invoice: invoice,
