@@ -247,6 +247,21 @@ class LanPosServer {
               ..where((t) => t.requestId.equals(requestId)))
             .getSingleOrNull();
         if (prior != null) {
+          final priorItems = await (db.select(db.transactionItems)
+                ..where((item) => item.transactionId.equals(prior.id)))
+              .get();
+          final priorQuantities = <int, int>{};
+          for (final item in priorItems) {
+            priorQuantities[item.productId] = (priorQuantities[item.productId] ?? 0) + item.qty;
+          }
+          final sameItems = priorQuantities.length == quantities.length &&
+              quantities.entries.every((entry) => priorQuantities[entry.key] == entry.value);
+          final samePayment = prior.paidAmount == paid &&
+              prior.discountAmount == discount &&
+              prior.paymentMethod == paymentMethod;
+          if (!sameItems || !samePayment) {
+            throw StateError('ID permintaan sudah digunakan untuk isi transaksi yang berbeda. Muat ulang kasir dan coba kembali.');
+          }
           duplicate = true;
           invoice = prior.invoiceCode;
           total = prior.totalAmount;
