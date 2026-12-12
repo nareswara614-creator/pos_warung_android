@@ -190,6 +190,30 @@ class PrinterSettings extends Table {
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+
+class SalesReturns extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get storeId => text().withDefault(const Constant('store_01'))();
+  IntColumn get transactionId => integer().references(Transactions, #id)();
+  TextColumn get requestId => text().nullable()();
+  IntColumn get refundAmount => integer()();
+  TextColumn get reason => text()();
+  TextColumn get paymentMethod => text().withDefault(const Constant('cash'))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class SalesReturnItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get returnId => integer().references(SalesReturns, #id, onDelete: KeyAction.cascade)();
+  IntColumn get transactionItemId => integer().references(TransactionItems, #id)();
+  IntColumn get productId => integer()();
+  TextColumn get productName => text()();
+  IntColumn get qty => integer()();
+  IntColumn get unitPrice => integer()();
+  IntColumn get unitCost => integer()();
+  IntColumn get subtotal => integer()();
+}
+
 @DriftDatabase(tables: [
   Products,
   Transactions,
@@ -206,13 +230,15 @@ class PrinterSettings extends Table {
   CashMovements,
   StoreProfiles,
   PrinterSettings,
+  SalesReturns,
+  SalesReturnItems,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? _openDefaultConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -227,6 +253,7 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS cash_movements_request_id_unique ON cash_movements (request_id)');
           await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS store_profiles_store_id_unique ON store_profiles (store_id)');
           await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS printer_settings_device_id_unique ON printer_settings (device_id)');
+          await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS sales_returns_request_id_unique ON sales_returns (request_id)');
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -268,6 +295,11 @@ class AppDatabase extends _$AppDatabase {
           if (from < 7) {
             await m.createTable(storeProfiles);
             await m.createTable(printerSettings);
+          }
+          if (from < 8) {
+            await m.createTable(salesReturns);
+            await m.createTable(salesReturnItems);
+            await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS sales_returns_request_id_unique ON sales_returns (request_id)');
           }
         },
         beforeOpen: (details) async {
