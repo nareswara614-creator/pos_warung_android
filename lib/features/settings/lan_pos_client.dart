@@ -129,6 +129,46 @@ class LanPosClient {
     }
   }
 
+  Future<Map<String, dynamic>> fetchFinanceSnapshot() async {
+    final config = await loadConfig();
+    if (config == null) throw StateError('Mode kasir jaringan belum diatur.');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final request = await client.getUrl(Uri.parse('${config['url']}/v1/finance/snapshot'));
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config['token']}');
+      final response = await request.close().timeout(const Duration(seconds: 12));
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>();
+        throw HttpException('Data keuangan dari HP utama gagal dimuat (HTTP ${response.statusCode}).');
+      }
+      if (response.contentLength > 8 * 1024 * 1024) {
+        await response.drain<void>();
+        throw const FormatException('Data keuangan terlalu besar untuk disinkronkan sekaligus.');
+      }
+      final body = await response.transform(utf8.decoder).join();
+      if (body.length > 8 * 1024 * 1024) {
+        throw const FormatException('Data keuangan terlalu besar untuk disinkronkan sekaligus.');
+      }
+      final data = jsonDecode(body);
+      if (data is! Map<String, dynamic> || data['schemaVersion'] != 1) {
+        throw const FormatException('Format data keuangan dari HP utama tidak dikenali.');
+      }
+      const collections = [
+        'suppliers', 'purchases', 'purchaseItems', 'supplierPayments',
+        'expenses', 'customers', 'receivables', 'receivablePayments',
+        'cashMovements', 'stockMovements',
+      ];
+      for (final key in collections) {
+        if (data[key] is! List) {
+          throw FormatException('Data keuangan tidak lengkap: $key.');
+        }
+      }
+      return data;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<Map<String, dynamic>> submitTransaction({
     required String requestId,
     required int paid,
