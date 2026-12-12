@@ -146,7 +146,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     )));
     final q = int.tryParse(qty.text);
     final unitCost = int.tryParse(cost.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    final paidAmount = int.tryParse(paid.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final totalPreview = (int.tryParse(qty.text) ?? 0) * (int.tryParse(cost.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);\n    final paidAmount = paymentType == 'cash' && paid.text.trim().isEmpty ? totalPreview : (int.tryParse(paid.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
     if (ok != true) return;
     if (q == null || q <= 0 || unitCost == null || unitCost <= 0) { _message('Jumlah dan harga modal harus lebih dari nol.'); return; }
     final total = q * unitCost;
@@ -270,7 +270,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     await _load();
   }
 
-  void _message(String value) {
+  String? _supplierName(int? id) {\n    for (final supplier in _suppliers) {\n      if (supplier.id == id) return supplier.name;\n    }\n    return null;\n  }\n\n  void _message(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
@@ -305,10 +305,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
           _section('Riwayat pembelian & utang'),
           if (_purchases.isEmpty) const ListTile(title: Text('Belum ada pembelian stok.'))
           else ..._purchases.map((p) {
-            final supplier = _suppliers.where((s) => s.id == p.supplierId).firstOrNull;
+            final supplier = _supplierName(p.supplierId);
             final balance = p.totalAmount - p.paidAmount;
             return Card(elevation: 0, child: ListTile(
-              title: Text(supplier?.name ?? 'Pemasok tidak dipilih'),
+              title: Text(supplier ?? 'Pemasok tidak dipilih'),
               subtitle: Text('${p.invoiceNumber ?? 'Pembelian'} • ${DateFormat('dd/MM/yy').format(p.createdAt)} • Sisa ${_money.format(balance)}'),
               trailing: balance > 0 ? TextButton(onPressed: () => _paySupplier(p), child: const Text('Bayar')) : const Icon(Icons.check_circle, color: Colors.green),
               leading: const Icon(Icons.inventory_2_outlined),
