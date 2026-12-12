@@ -223,7 +223,7 @@ class LanPosServer {
     final paymentMethod = (decoded['paymentMethod'] ?? 'cash').toString();
     final rawItems = decoded['items'];
     if (requestId.isEmpty || requestId.length > 100 ||
-        paid is! int || discount is! int || !const ['cash', 'transfer', 'qris', 'debit', 'other'].contains(paymentMethod) || rawItems is! List || rawItems.isEmpty) {
+        paid is! int || paid < 0 || discount is! int || !const ['cash', 'transfer', 'qris', 'debit', 'other'].contains(paymentMethod) || rawItems is! List || rawItems.isEmpty) {
       await _write(response, HttpStatus.badRequest, {'error': 'invalid_transaction'});
       return;
     }
@@ -292,7 +292,7 @@ class LanPosServer {
         );
         if (discount < 0 || discount > subtotal) throw StateError('Diskon tidak valid.');
         total = subtotal - discount;
-        if (paid < total) throw StateError('Uang pembayaran kurang.');
+        if (paid < 0) throw StateError('Nominal pembayaran tidak valid.');
 
         invoice = 'INV-$requestId';
         final change = paid - total;
@@ -346,12 +346,14 @@ class LanPosServer {
             ),
           );
         }
-        await db.into(db.cashMovements).insert(CashMovementsCompanion.insert(
-          storeId: const Value('store_01'), movementType: 'in',
-          category: 'Penjualan - $paymentMethod', amount: paid >= total ? total : paid,
-          referenceType: const Value('transaction'), referenceId: Value(transactionId),
-          requestId: Value('$requestId:cash'),
-        ));
+        if (paid > 0) {
+          await db.into(db.cashMovements).insert(CashMovementsCompanion.insert(
+            storeId: const Value('store_01'), movementType: 'in',
+            category: 'Penjualan - $paymentMethod', amount: paid >= total ? total : paid,
+            referenceType: const Value('transaction'), referenceId: Value(transactionId),
+            requestId: Value('$requestId:cash'),
+          ));
+        }
         if (paid < total) {
           await db.into(db.receivables).insert(ReceivablesCompanion.insert(
             storeId: const Value('store_01'), transactionId: Value(transactionId),
