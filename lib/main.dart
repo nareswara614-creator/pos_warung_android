@@ -64,11 +64,32 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _loadStoreProfile() async {
-    if (widget.lanClientMode) return;
-    final profile = await (widget.db.select(widget.db.storeProfiles)
-          ..where((p) => p.storeId.equals(_activeStoreId)))
-        .getSingleOrNull();
-    if (mounted && profile != null) setState(() => _activeStoreName = profile.storeName);
+    try {
+      if (widget.lanClientMode) {
+        final remote = await LanPosClient().fetchStoreProfile();
+        final name = (remote['storeName'] ?? 'Warung POS').toString();
+        await widget.db.into(widget.db.storeProfiles).insertOnConflictUpdate(
+          StoreProfilesCompanion.insert(
+            storeId: _activeStoreId,
+            storeName: name,
+            address: Value((remote['address'] ?? '').toString().trim().isEmpty
+                ? null
+                : (remote['address'] ?? '').toString()),
+            phone: Value((remote['phone'] ?? '').toString().trim().isEmpty
+                ? null
+                : (remote['phone'] ?? '').toString()),
+          ),
+        );
+        if (mounted) setState(() => _activeStoreName = name);
+        return;
+      }
+      final profile = await (widget.db.select(widget.db.storeProfiles)
+            ..where((p) => p.storeId.equals(_activeStoreId)))
+          .getSingleOrNull();
+      if (mounted && profile != null) setState(() => _activeStoreName = profile.storeName);
+    } catch (_) {
+      // Keep the local fallback name if the main phone is temporarily offline.
+    }
   }
 
   @override
