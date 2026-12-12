@@ -218,6 +218,42 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
+  Future<void> _shareReceipt(Transaction transaction) async {
+    final items = _itemsByTransaction[transaction.id] ?? [];
+    if (items.isEmpty) return;
+    final profile = await (widget.db.select(widget.db.storeProfiles)
+          ..where((p) => p.storeId.equals(widget.storeId)))
+        .getSingleOrNull();
+    final document = pw.Document();
+    document.addPage(pw.Page(
+      pageFormat: PdfPageFormat.roll80,
+      build: (context) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        pw.Center(child: pw.Text(profile?.storeName ?? 'Warung POS', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold))),
+        if ((profile?.address ?? '').isNotEmpty) pw.Center(child: pw.Text(profile!.address!, style: const pw.TextStyle(fontSize: 8))),
+        pw.Divider(),
+        pw.Text(transaction.invoiceCode),
+        pw.Text(_dateFmt.format(transaction.createdAt)),
+        pw.Divider(),
+        ...items.map((item) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text(item.productName),
+          pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+            pw.Text('${item.qty} x ${_rupiah.format(item.unitPrice)}'),
+            pw.Text(_rupiah.format(item.subtotal)),
+          ]),
+        ])),
+        pw.Divider(),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('Total'), pw.Text(_rupiah.format(transaction.totalAmount))]),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('Bayar'), pw.Text(_rupiah.format(transaction.paidAmount))]),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('Kembali'), pw.Text(_rupiah.format(transaction.changeAmount))]),
+        pw.Center(child: pw.Text('Terima kasih telah berbelanja')),
+      ]),
+    ));
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/struk_${transaction.invoiceCode}.pdf');
+    await file.writeAsBytes(await document.save(), flush: true);
+    await Share.shareXFiles([XFile(file.path)], text: 'Struk ${transaction.invoiceCode}');
+  }
+
   Future<void> _reprintReceipt(Transaction transaction) async {
     final items = _itemsByTransaction[transaction.id] ?? [];
     if (items.isEmpty) {
@@ -551,14 +587,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       if (t.status == 'completed')
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: OutlinedButton.icon(
+                          child: Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
+                            OutlinedButton.icon(
+                              onPressed: () => _shareReceipt(t),
+                              icon: const Icon(Icons.share),
+                              label: const Text('Bagikan PDF'),
+                            ),
+                            OutlinedButton.icon(
                               onPressed: () => _reprintReceipt(t),
                               icon: const Icon(Icons.print),
-                              label: const Text('Cetak ulang struk'),
+                              label: const Text('Cetak ulang'),
                             ),
-                          ),
+                          ]),
                         ),
                       if ((_itemsByTransaction[t.id] ?? []).isEmpty)
                         const Padding(
