@@ -213,6 +213,43 @@ class _FinanceScreenState extends State<FinanceScreen> {
     await _load();
   }
 
+  Future<void> _addCashMovement() async {
+    String type = 'capital';
+    final amount = TextEditingController();
+    final notes = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+      title: const Text('Catat pergerakan kas'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          value: type,
+          decoration: const InputDecoration(labelText: 'Jenis'),
+          items: const [
+            DropdownMenuItem(value: 'opening', child: Text('Saldo kas awal')),
+            DropdownMenuItem(value: 'capital', child: Text('Modal masuk')),
+            DropdownMenuItem(value: 'withdrawal', child: Text('Penarikan pemilik')),
+          ],
+          onChanged: (v) => setDialog(() => type = v ?? 'capital'),
+        ),
+        TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah rupiah')),
+        TextField(controller: notes, decoration: const InputDecoration(labelText: 'Catatan')),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan'))],
+    )));
+    final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (ok != true || value == null || value <= 0) return;
+    final incoming = type != 'withdrawal';
+    final label = type == 'opening' ? 'Saldo kas awal' : type == 'capital' ? 'Modal masuk' : 'Penarikan pemilik';
+    await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+      storeId: Value(widget.storeId),
+      movementType: incoming ? 'in' : 'out',
+      category: label,
+      amount: value,
+      notes: Value(notes.text.trim().isEmpty ? null : notes.text.trim()),
+    ));
+    await _load();
+  }
+
   Future<void> _addReceivable() async {
     final customer = TextEditingController();
     final invoice = TextEditingController();
@@ -300,6 +337,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
             OutlinedButton.icon(onPressed: _addSupplier, icon: const Icon(Icons.store), label: const Text('Pemasok')),
             OutlinedButton.icon(onPressed: _addExpense, icon: const Icon(Icons.receipt_long), label: const Text('Biaya')),
             OutlinedButton.icon(onPressed: _addReceivable, icon: const Icon(Icons.person_add_alt), label: const Text('Piutang')),
+            OutlinedButton.icon(onPressed: _addCashMovement, icon: const Icon(Icons.account_balance_wallet), label: const Text('Kas / Modal')),
           ]),
           const SizedBox(height: 12),
           _section('Riwayat pembelian & utang'),
