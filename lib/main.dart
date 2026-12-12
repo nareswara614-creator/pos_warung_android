@@ -52,7 +52,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   final String _activeStoreId = 'store_01';
-  final String _activeStoreName = 'Warung POS';
+  String _activeStoreName = 'Warung POS';
   late final AiVisionService _visionService;
   int _selectedIndex = 0;
 
@@ -60,6 +60,15 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _visionService = AiVisionService(db: widget.db);
+    _loadStoreProfile();
+  }
+
+  Future<void> _loadStoreProfile() async {
+    if (widget.lanClientMode) return;
+    final profile = await (widget.db.select(widget.db.storeProfiles)
+          ..where((p) => p.storeId.equals(_activeStoreId)))
+        .getSingleOrNull();
+    if (mounted && profile != null) setState(() => _activeStoreName = profile.storeName);
   }
 
   @override
