@@ -117,6 +117,7 @@ class LanPosClient {
     required String requestId,
     required int paid,
     required int discount,
+    required String paymentMethod,
     required List<Map<String, int>> items,
     required String deviceId,
   }) async {
@@ -132,6 +133,7 @@ class LanPosClient {
         'requestId': requestId,
         'paid': paid,
         'discount': discount,
+        'paymentMethod': paymentMethod,
         'deviceId': deviceId,
         'items': items,
       }));
