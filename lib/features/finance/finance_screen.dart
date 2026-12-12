@@ -172,6 +172,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final invoice = TextEditingController();
     final notes = TextEditingController();
     String paymentType = 'cash';
+    String purchasePaymentMethod = 'cash';
     final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
       title: const Text('Catat pembelian stok'),
       content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -186,6 +187,15 @@ class _FinanceScreenState extends State<FinanceScreen> {
         DropdownButtonFormField<String>(value: paymentType, decoration: const InputDecoration(labelText: 'Jenis pembelian'),
           items: const [DropdownMenuItem(value: 'cash', child: Text('Tunai')), DropdownMenuItem(value: 'credit', child: Text('Kredit / tempo'))],
           onChanged: (v) => setDialog(() { paymentType = v ?? 'cash'; if (paymentType == 'cash') paid.text = ''; }) ),
+        DropdownButtonFormField<String>(value: purchasePaymentMethod, decoration: const InputDecoration(labelText: 'Metode pembayaran'),
+          items: const [
+            DropdownMenuItem(value: 'cash', child: Text('Tunai')),
+            DropdownMenuItem(value: 'transfer', child: Text('Transfer')),
+            DropdownMenuItem(value: 'qris', child: Text('QRIS')),
+            DropdownMenuItem(value: 'debit', child: Text('Debit')),
+            DropdownMenuItem(value: 'other', child: Text('Lainnya')),
+          ],
+          onChanged: (v) => setDialog(() => purchasePaymentMethod = v ?? 'cash')),
         TextField(controller: paid, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Dibayar sekarang (kosong = 0)')),
         TextField(controller: notes, decoration: const InputDecoration(labelText: 'Catatan')),
       ]))),
@@ -229,10 +239,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
       if (paidAmount > 0) {
         await widget.db.into(widget.db.supplierPayments).insert(SupplierPaymentsCompanion.insert(
           storeId: Value(widget.storeId), supplierId: Value(supplier?.id), purchaseId: Value(purchaseId),
-          amount: paidAmount, notes: const Value('Pembayaran saat pembelian'),
+          amount: paidAmount, paymentMethod: Value(purchasePaymentMethod), notes: const Value('Pembayaran saat pembelian'),
         ));
         await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-          storeId: Value(widget.storeId), movementType: 'out', category: 'Pembayaran pembelian stok',
+          storeId: Value(widget.storeId), movementType: 'out', category: 'Pembayaran pembelian stok - $purchasePaymentMethod',
           amount: paidAmount, referenceType: const Value('purchase'), referenceId: Value(purchaseId),
         ));
       }
@@ -244,12 +254,25 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final balance = purchase.totalAmount - purchase.paidAmount;
     if (balance <= 0) return;
     final amount = TextEditingController(text: balance.toString());
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    String paymentMethod = 'cash';
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
       title: const Text('Bayar utang pemasok'),
-      content: TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah pembayaran')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah pembayaran')),
+        DropdownButtonFormField<String>(value: paymentMethod, decoration: const InputDecoration(labelText: 'Metode pembayaran'),
+          items: const [
+            DropdownMenuItem(value: 'cash', child: Text('Tunai')),
+            DropdownMenuItem(value: 'transfer', child: Text('Transfer')),
+            DropdownMenuItem(value: 'qris', child: Text('QRIS')),
+            DropdownMenuItem(value: 'debit', child: Text('Debit')),
+            DropdownMenuItem(value: 'other', child: Text('Lainnya')),
+          ],
+          onChanged: (v) => setDialog(() => paymentMethod = v ?? 'cash')),
+      ]),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Bayar'))],
-    ));
+    )));
+
     final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
     if (ok != true || value == null || value <= 0 || value > balance) { if (ok == true) _message('Pembayaran melebihi sisa utang.'); return; }
     await widget.db.transaction(() async {
@@ -257,10 +280,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
         PurchasesCompanion(paidAmount: Value(purchase.paidAmount + value)));
       await widget.db.into(widget.db.supplierPayments).insert(SupplierPaymentsCompanion.insert(
         storeId: Value(widget.storeId), supplierId: Value(purchase.supplierId), purchaseId: Value(purchase.id),
-        amount: value,
+        amount: value, paymentMethod: Value(paymentMethod),
       ));
       await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-        storeId: Value(widget.storeId), movementType: 'out', category: 'Pelunasan utang pemasok',
+        storeId: Value(widget.storeId), movementType: 'out', category: 'Pelunasan utang pemasok - $paymentMethod',
         amount: value, referenceType: const Value('purchase'), referenceId: Value(purchase.id),
       ));
     });
@@ -390,12 +413,25 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final balance = receivable.originalAmount - receivable.paidAmount;
     if (balance <= 0) return;
     final amount = TextEditingController(text: balance.toString());
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    String paymentMethod = 'cash';
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
       title: const Text('Terima pembayaran piutang'),
-      content: TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah diterima')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah diterima')),
+        DropdownButtonFormField<String>(value: paymentMethod, decoration: const InputDecoration(labelText: 'Metode pembayaran'),
+          items: const [
+            DropdownMenuItem(value: 'cash', child: Text('Tunai')),
+            DropdownMenuItem(value: 'transfer', child: Text('Transfer')),
+            DropdownMenuItem(value: 'qris', child: Text('QRIS')),
+            DropdownMenuItem(value: 'debit', child: Text('Debit')),
+            DropdownMenuItem(value: 'other', child: Text('Lainnya')),
+          ],
+          onChanged: (v) => setDialog(() => paymentMethod = v ?? 'cash')),
+      ]),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan'))],
-    ));
+    )));
+
     final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
     if (ok != true || value == null || value <= 0 || value > balance) { if (ok == true) _message('Jumlah melebihi sisa piutang.'); return; }
     await widget.db.transaction(() async {
@@ -403,10 +439,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
       await (widget.db.update(widget.db.receivables)..where((r) => r.id.equals(receivable.id))).write(
         ReceivablesCompanion(paidAmount: Value(paid), status: Value(paid >= receivable.originalAmount ? 'paid' : 'partial')));
       await widget.db.into(widget.db.receivablePayments).insert(ReceivablePaymentsCompanion.insert(
-        storeId: Value(widget.storeId), receivableId: receivable.id, amount: value,
+        storeId: Value(widget.storeId), receivableId: receivable.id, amount: value, paymentMethod: Value(paymentMethod),
       ));
       await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-        storeId: Value(widget.storeId), movementType: 'in', category: 'Penerimaan piutang pelanggan',
+        storeId: Value(widget.storeId), movementType: 'in', category: 'Penerimaan piutang pelanggan - $paymentMethod',
         amount: value, referenceType: const Value('receivable'), referenceId: Value(receivable.id),
       ));
     });
