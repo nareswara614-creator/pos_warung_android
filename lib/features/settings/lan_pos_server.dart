@@ -192,16 +192,31 @@ class LanPosServer {
   }
 
   Future<Map<String, dynamic>> _financeSnapshot() async {
-    final suppliers = await db.select(db.suppliers).get();
-    final purchases = await db.select(db.purchases).get();
-    final purchaseItems = await db.select(db.purchaseItems).get();
-    final supplierPayments = await db.select(db.supplierPayments).get();
-    final expenses = await db.select(db.expenses).get();
-    final customers = await db.select(db.customers).get();
-    final receivables = await db.select(db.receivables).get();
-    final receivablePayments = await db.select(db.receivablePayments).get();
-    final cashMovements = await db.select(db.cashMovements).get();
-    final stockMovements = await db.select(db.stockMovements).get();
+    // The LAN server currently exposes the active store only. Keep every
+    // collection scoped to the same store so another store's records cannot
+    // leak into the secondary cashier's finance view.
+    const storeId = 'store_01';
+    final suppliers = await (db.select(db.suppliers)
+          ..where((v) => v.storeId.equals(storeId))).get();
+    final purchases = await (db.select(db.purchases)
+          ..where((v) => v.storeId.equals(storeId))).get();
+    final purchaseIds = purchases.map((v) => v.id).toList();
+    final purchaseItems = await (db.select(db.purchaseItems)
+          ..where((v) => v.purchaseId.isIn(purchaseIds))).get();
+    final supplierPayments = await (db.select(db.supplierPayments)
+          ..where((v) => v.storeId.equals(storeId))).get();
+    final expenses = await (db.select(db.expenses)
+          ..where((v) => v.storeId.equals(storeId))).get();
+    final customers = await (db.select(db.customers)
+          ..where((v) => v.storeId.equals(storeId))).get();
+    final receivables = await (db.select(db.receivables)
+          ..where((v) => v.storeId.equals(storeId))).get();
+    final receivablePayments = await (db.select(db.receivablePayments)
+          ..where((v) => v.storeId.equals(storeId))).get();
+    final cashMovements = await (db.select(db.cashMovements)
+          ..where((v) => v.storeId.equals(storeId))).get();
+    final stockMovements = await (db.select(db.stockMovements)
+          ..where((v) => v.storeId.equals(storeId))).get();
 
     String? date(DateTime? value) => value?.toIso8601String();
     return {
