@@ -342,6 +342,7 @@ class LanPosServer {
               stockAfter: nextStock,
               reason: 'Penjualan $invoice',
               deviceId: Value(deviceId),
+              requestId: Value('$requestId:stock:${product.id}'),
             ),
           );
         }
@@ -349,6 +350,7 @@ class LanPosServer {
           storeId: const Value('store_01'), movementType: 'in',
           category: 'Penjualan - $paymentMethod', amount: paid >= total ? total : paid,
           referenceType: const Value('transaction'), referenceId: Value(transactionId),
+          requestId: Value('$requestId:cash'),
         ));
         if (paid < total) {
           await db.into(db.receivables).insert(ReceivablesCompanion.insert(
