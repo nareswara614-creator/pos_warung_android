@@ -34,6 +34,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _totalCost = 0;
   int _grossProfit = 0;
   int _totalExpenses = 0;
+  int _totalReturns = 0;
   int _netProfit = 0;
   int _transactionCount = 0;
   Map<String, int> _paymentTotals = {};
@@ -93,19 +94,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
           .get();
       final periodExpenses = expenseRows.where((e) => !e.createdAt.isBefore(start) && e.createdAt.isBefore(end)).toList();
       final expenses = periodExpenses.fold(0, (sum, e) => sum + e.amount);
+      final allReturns = await (widget.db.select(widget.db.salesReturns)
+            ..where((r) => r.storeId.equals(widget.storeId)))
+          .get();
+      final periodReturns = allReturns.where((r) => !r.createdAt.isBefore(start) && r.createdAt.isBefore(end)).toList();
+      final returnIds = periodReturns.map((r) => r.id).toList();
+      final returnItems = returnIds.isEmpty ? <SalesReturnItem>[] : await (widget.db.select(widget.db.salesReturnItems)
+            ..where((r) => r.returnId.isIn(returnIds))).get();
+      final returnAmount = periodReturns.fold(0, (sum, r) => sum + r.refundAmount);
+      final returnedCost = returnItems.fold(0, (sum, r) => sum + r.unitCost * r.qty);
       final paymentTotals = <String, int>{};
       for (final transaction in activeRows) {
         paymentTotals[transaction.paymentMethod] = (paymentTotals[transaction.paymentMethod] ?? 0) + transaction.totalAmount;
       }
-      final sales = activeRows.fold(0, (sum, t) => sum + t.totalAmount);
+      final sales = activeRows.fold(0, (sum, t) => sum + t.totalAmount) - returnAmount;
       final discounts = activeRows.fold(0, (sum, t) => sum + t.discountAmount);
       final knownCostItems = items.where((item) => item.unitCost > 0).toList();
-      final cost = knownCostItems.fold(0, (sum, item) => sum + item.unitCost * item.qty);
+      final cost = knownCostItems.fold(0, (sum, item) => sum + item.unitCost * item.qty) - returnedCost;
       final profit = knownCostItems.fold(
             0,
             (sum, item) => sum + (item.unitPrice - item.unitCost) * item.qty,
           ) -
-          discounts;
+          discounts - returnAmount + returnedCost;
 
       if (!mounted) return;
       setState(() {
@@ -116,6 +126,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _totalCost = cost;
         _grossProfit = profit;
         _totalExpenses = expenses;
+        _totalReturns = returnAmount;
         _netProfit = profit - expenses;
         _paymentTotals = paymentTotals;
         _transactionCount = activeRows.length;
@@ -151,6 +162,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           pw.Text('Omzet: ${_rupiah.format(_totalSales)}'),
           pw.Text('Modal barang terjual: ${_rupiah.format(_totalCost)}'),
           pw.Text('Laba kotor: ${_hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_grossProfit)}'),
+          pw.Text('Retur / refund: ${_rupiah.format(_totalReturns)}'),
           pw.Text('Biaya operasional: ${_rupiah.format(_totalExpenses)}'),
           pw.Text('Laba bersih: ${_hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_netProfit)}'),
           pw.SizedBox(height: 14),
@@ -186,6 +198,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       sheet.appendRow([TextCellValue('Omzet'), IntCellValue(_totalSales)]);
       sheet.appendRow([TextCellValue('Modal barang terjual'), IntCellValue(_totalCost)]);
       sheet.appendRow([TextCellValue('Laba kotor'), IntCellValue(_grossProfit)]);
+      sheet.appendRow([TextCellValue('Retur / refund'), IntCellValue(_totalReturns)]);
       sheet.appendRow([TextCellValue('Biaya operasional'), IntCellValue(_totalExpenses)]);
       sheet.appendRow([TextCellValue('Laba bersih'), IntCellValue(_netProfit)]);
       sheet.appendRow([]);
@@ -561,6 +574,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 _summaryCard('Omzet', _rupiah.format(_totalSales), Icons.payments_outlined, Colors.teal, 'Total penjualan'),
                 _summaryCard('Modal terjual', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_totalCost), Icons.account_balance_wallet_outlined, Colors.indigo, 'Modal barang terjual'),
                 _summaryCard('Laba kotor', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_grossProfit), Icons.trending_up, Colors.green, 'Sebelum biaya operasional'),
+                _summaryCard('Retur / refund', _rupiah.format(_totalReturns), Icons.assignment_return, Colors.deepOrange, 'Pengembalian dana penjualan'),
                 _summaryCard('Biaya operasional', _rupiah.format(_totalExpenses), Icons.money_off, Colors.orange, 'Tidak termasuk pembelian stok'),
                 _summaryCard('Laba bersih', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_netProfit), Icons.account_balance, Colors.teal, 'Laba kotor dikurangi biaya'),
                 Card(
