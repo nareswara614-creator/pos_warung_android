@@ -137,7 +137,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _totalExpenses = expenses;
         _totalReturns = returnAmount;
         _netProfit = profit - expenses;
-        _netMargin = sales <= 0 ? 0 : ((profit - expenses) / sales) * 100;
+        _netMargin = sales <= 0 ? 0.0 : ((profit - expenses) / sales) * 100;
         _paymentTotals = paymentTotals;
         _fastMoving = fastMoving.take(5).toList();
         _slowMoving = slowMoving.take(5).toList();
@@ -329,7 +329,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final grossRefund = items.where((item) => quantities.containsKey(item.id))
         .fold<int>(0, (sum, item) => sum + item.unitPrice * quantities[item.id]!);
     final allocatedDiscount = originalSubtotal == 0 ? 0 : (transaction.discountAmount * grossRefund / originalSubtotal).round();
-    final refundAmount = (grossRefund - allocatedDiscount).clamp(0, grossRefund);
+    final refundAmount = (grossRefund - allocatedDiscount).clamp(0, grossRefund).toInt();
     await widget.db.transaction(() async {
       final returnId = await widget.db.into(widget.db.salesReturns).insert(SalesReturnsCompanion.insert(
         storeId: Value(widget.storeId), transactionId: transaction.id,
@@ -507,7 +507,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Widget _movementBar(MapEntry<String, int> entry, int maxValue) {
-    final ratio = maxValue <= 0 ? 0.0 : (entry.value / maxValue).clamp(0.0, 1.0);
+    final ratio = maxValue <= 0 ? 0.0 : (entry.value / maxValue).clamp(0.0, 1.0).toDouble();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(children: [
