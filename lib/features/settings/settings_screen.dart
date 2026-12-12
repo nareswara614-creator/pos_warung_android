@@ -11,6 +11,7 @@ import '../../db/app_database.dart';
 import 'database_backup_service.dart';
 import 'lan_pos_server.dart';
 import 'lan_pos_client.dart';
+import 'printer_setup_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppDatabase db;
@@ -371,6 +372,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => PrinterSetupScreen(db: widget.db, isClient: widget.lanClientMode),
+            )),
+            icon: const Icon(Icons.print),
+            label: const Text('Pengaturan Printer & Struk'),
           ),
           if (!widget.lanClientMode) ...[
             const SizedBox(height: 12),
