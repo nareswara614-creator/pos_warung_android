@@ -5,6 +5,7 @@ import 'features/dashboard/dashboard_screen.dart';
 import 'features/inventory/inventory_screen.dart';
 import 'features/pos/pos_screen.dart';
 import 'features/reports/reports_screen.dart';
+import 'features/finance/finance_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/lan_pos_client.dart';
 import 'features/vision/ai_vision_service.dart';
@@ -76,6 +77,7 @@ class _HomeShellState extends State<HomeShell> {
             cashierScreen,
             InventoryScreen(db: widget.db, storeId: _activeStoreId, visionService: _visionService),
             ReportsScreen(db: widget.db, storeId: _activeStoreId),
+            FinanceScreen(db: widget.db, storeId: _activeStoreId),
             SettingsScreen(db: widget.db),
           ];
 
@@ -100,6 +102,7 @@ class _HomeShellState extends State<HomeShell> {
                 NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
                 NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Barang'),
                 NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
+                NavigationDestination(icon: Icon(Icons.account_balance), label: 'Keuangan'),
                 NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
               ],
       ),
