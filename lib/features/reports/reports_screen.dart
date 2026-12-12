@@ -200,6 +200,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
           pw.Text('Retur / refund: ${_rupiah.format(_totalReturns)}'),
           pw.Text('Biaya operasional: ${_rupiah.format(_totalExpenses)}'),
           pw.Text('Laba bersih: ${_hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_netProfit)}'),
+          pw.SizedBox(height: 6),
+          pw.Text('ARUS DANA', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Text('Saldo awal dana: ${_rupiah.format(_fundsOpening)}'),
+          pw.Text('Dana masuk: ${_rupiah.format(_fundsIn)}'),
+          pw.Text('Dana keluar: ${_rupiah.format(_fundsOut)}'),
+          pw.Text('Saldo akhir dana: ${_rupiah.format(_fundsClosing)}'),
+          if (_hasUnknownCost) pw.Text('Catatan: laba belum lengkap karena ada barang tanpa harga modal.'),
           pw.SizedBox(height: 14),
           pw.TableHelper.fromTextArray(
             headers: ['Nota', 'Tanggal', 'Pembayaran', 'Total', 'Status'],
@@ -235,7 +242,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
       sheet.appendRow([TextCellValue('Laba kotor'), IntCellValue(_grossProfit)]);
       sheet.appendRow([TextCellValue('Retur / refund'), IntCellValue(_totalReturns)]);
       sheet.appendRow([TextCellValue('Biaya operasional'), IntCellValue(_totalExpenses)]);
-      sheet.appendRow([TextCellValue('Laba bersih'), IntCellValue(_netProfit)]);
+      sheet.appendRow([TextCellValue('Laba bersih'), TextCellValue(_hasUnknownCost ? 'Belum lengkap' : _netProfit.toString())]);
+      sheet.appendRow([]);
+      sheet.appendRow([TextCellValue('ARUS DANA')]);
+      sheet.appendRow([TextCellValue('Saldo awal dana'), IntCellValue(_fundsOpening)]);
+      sheet.appendRow([TextCellValue('Dana masuk'), IntCellValue(_fundsIn)]);
+      sheet.appendRow([TextCellValue('Dana keluar'), IntCellValue(_fundsOut)]);
+      sheet.appendRow([TextCellValue('Saldo akhir dana'), IntCellValue(_fundsClosing)]);
+      if (_hasUnknownCost) sheet.appendRow([TextCellValue('Catatan'), TextCellValue('Laba belum lengkap karena ada barang tanpa harga modal.')]);
       sheet.appendRow([]);
       sheet.appendRow(['Nota', 'Tanggal', 'Metode pembayaran', 'Total', 'Status'].map((v) => TextCellValue(v)).toList());
       for (final t in _exportTransactions) {
