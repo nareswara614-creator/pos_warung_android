@@ -42,8 +42,19 @@ class ReceiptPrinterService {
           UsbPrinterDevice(identifier: final value) => value,
           _ => '',
         };
-        if ((settings.address != null && address == settings.address) ||
-            candidate.name == settings.printerName) {
+        final candidatePort = switch (candidate) {
+          NetworkPrinterDevice(port: final value) => value,
+          _ => null,
+        };
+        // Match the saved connection type first. For network printers, the
+        // TCP port is part of the endpoint; matching only the host can select
+        // a different printer service on the same device.
+        final sameType = candidate.connectionType.name == settings.printerType;
+        final sameEndpoint = settings.address != null && settings.address!.isNotEmpty
+            ? address == settings.address &&
+                (settings.port == null || candidatePort == settings.port)
+            : candidate.name == settings.printerName;
+        if (sameType && sameEndpoint) {
           device = candidate;
           break;
         }
