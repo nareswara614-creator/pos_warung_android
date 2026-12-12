@@ -71,7 +71,7 @@ class _HomeShellState extends State<HomeShell> {
         await widget.db.into(widget.db.storeProfiles).insertOnConflictUpdate(
           StoreProfilesCompanion.insert(
             storeId: _activeStoreId,
-            storeName: name,
+            storeName: Value(name),
             address: Value((remote['address'] ?? '').toString().trim().isEmpty
                 ? null
                 : (remote['address'] ?? '').toString()),
