@@ -160,7 +160,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
       ));
       await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
         storeId: Value(widget.storeId), movementType: 'out', category: 'Biaya operasional: ${category.text.trim()}',
-        amount: value, referenceType: const Value('expense'), referenceId: Value(id),
+        requestId: Value(_newRequestId('cash-expense')), amount: value, referenceType: const Value('expense'), referenceId: Value(id),
       ));
     });
     await _load();
@@ -379,6 +379,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final incoming = type != 'withdrawal';
     final label = type == 'opening' ? 'Saldo kas awal' : type == 'capital' ? 'Modal masuk' : 'Penarikan pemilik';
     await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+      requestId: Value(_newRequestId('cash-adjustment')),
       storeId: Value(widget.storeId),
       movementType: incoming ? 'in' : 'out',
       category: label,
