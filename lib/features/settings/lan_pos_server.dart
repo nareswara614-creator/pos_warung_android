@@ -196,6 +196,8 @@ class LanPosServer {
     // collection scoped to the same store so another store's records cannot
     // leak into the secondary cashier's finance view.
     const storeId = 'store_01';
+    final products = await (db.select(db.products)
+          ..where((v) => v.storeId.equals(storeId))).get();
     final suppliers = await (db.select(db.suppliers)
           ..where((v) => v.storeId.equals(storeId))).get();
     final purchases = await (db.select(db.purchases)
@@ -222,6 +224,11 @@ class LanPosServer {
     return {
       'schemaVersion': 1,
       'generatedAt': DateTime.now().toIso8601String(),
+      'products': products.map((v) => {
+        'id': v.id, 'name': v.name, 'stock': v.stock,
+        'costPrice': v.costPrice, 'sellPrice': v.sellPrice,
+        'updatedAt': date(v.updatedAt),
+      }).toList(),
       'suppliers': suppliers.map((v) => {
         'id': v.id, 'name': v.name, 'phone': v.phone, 'address': v.address,
         'notes': v.notes, 'createdAt': date(v.createdAt),
