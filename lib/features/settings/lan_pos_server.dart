@@ -298,14 +298,23 @@ class LanPosServer {
   }
 
   Future<void> _createTransaction(HttpRequest request, HttpResponse response) async {
-    final body = await utf8.decoder.bind(request).join();
-    if (body.length > 64 * 1024) {
-      await _write(response, HttpStatus.requestEntityTooLarge, {'error': 'payload_too_large'});
+    const maxRequestBytes = 64 * 1024;
+    final bodyBytes = <int>[];
+    try {
+      await for (final chunk in request.timeout(const Duration(seconds: 12))) {
+        if (bodyBytes.length + chunk.length > maxRequestBytes) {
+          await _write(response, HttpStatus.requestEntityTooLarge, {'error': 'payload_too_large'});
+          return;
+        }
+        bodyBytes.addAll(chunk);
+      }
+    } on TimeoutException {
+      await _write(response, HttpStatus.requestTimeout, {'error': 'request_timeout'});
       return;
     }
     dynamic decoded;
     try {
-      decoded = jsonDecode(body);
+      decoded = jsonDecode(utf8.decode(bodyBytes));
     } on FormatException {
       await _write(response, HttpStatus.badRequest, {'error': 'invalid_payload'});
       return;
