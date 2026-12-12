@@ -110,7 +110,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     ));
     if (ok != true || name.text.trim().isEmpty) return;
     await widget.db.into(widget.db.suppliers).insert(SuppliersCompanion.insert(
-      storeId: Value(widget.storeId), name: name.text.trim(),
+      requestId: Value(_newRequestId('supplier')), storeId: Value(widget.storeId), name: name.text.trim(),
       phone: Value(phone.text.trim().isEmpty ? null : phone.text.trim()),
     ));
     await _load();
@@ -154,7 +154,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     if (ok != true || category.text.trim().isEmpty || value == null || value <= 0) return;
     await widget.db.transaction(() async {
       final id = await widget.db.into(widget.db.expenses).insert(ExpensesCompanion.insert(
-        storeId: Value(widget.storeId), category: category.text.trim(), amount: value,
+        requestId: Value(_newRequestId('expense')), storeId: Value(widget.storeId), category: category.text.trim(), amount: value,
         notes: Value(notes.text.trim().isEmpty ? null : notes.text.trim()),
         evidencePath: Value(evidencePath),
       ));
@@ -242,7 +242,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         stock: Value(nextStock), costPrice: Value(weightedAverageCost), updatedAt: Value(DateTime.now()),
       ));
       await widget.db.into(widget.db.stockMovements).insert(StockMovementsCompanion.insert(
-        storeId: Value(widget.storeId), productId: selected.id, productName: selected.name, qtyDelta: q,
+        requestId: Value(_newRequestId('stock-purchase')), storeId: Value(widget.storeId), productId: selected.id, productName: selected.name, qtyDelta: q,
         stockBefore: selected.stock, stockAfter: nextStock, reason: 'Pembelian stok ${invoice.text.trim()}',
       ));
       if (paidAmount > 0) {
@@ -342,7 +342,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         ProductsCompanion(stock: Value(count), updatedAt: Value(DateTime.now())),
       );
       await widget.db.into(widget.db.stockMovements).insert(StockMovementsCompanion.insert(
-        storeId: Value(widget.storeId), productId: selected.id, productName: selected.name,
+        requestId: Value(_newRequestId('stock-adjustment')), storeId: Value(widget.storeId), productId: selected.id, productName: selected.name,
         qtyDelta: delta, stockBefore: selected.stock, stockAfter: count,
         reason: 'Stok opname: ${reason.text.trim()}',
       ));
@@ -407,10 +407,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
     if (ok != true || customer.text.trim().isEmpty || value == null || value <= 0) return;
     await widget.db.transaction(() async {
       final customerId = await widget.db.into(widget.db.customers).insert(CustomersCompanion.insert(
-        storeId: Value(widget.storeId), name: customer.text.trim(),
+        requestId: Value(_newRequestId('customer')), storeId: Value(widget.storeId), name: customer.text.trim(),
       ));
       await widget.db.into(widget.db.receivables).insert(ReceivablesCompanion.insert(
-        storeId: Value(widget.storeId), customerId: Value(customerId),
+        requestId: Value(_newRequestId('receivable')), storeId: Value(widget.storeId), customerId: Value(customerId),
         invoiceCode: invoice.text.trim().isEmpty ? 'PIUTANG-${DateTime.now().millisecondsSinceEpoch}' : invoice.text.trim(),
         originalAmount: value,
         dueDate: Value(DateTime.now().add(const Duration(days: 30))),
