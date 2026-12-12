@@ -232,6 +232,7 @@ class _PosScreenState extends State<PosScreen> {
 
     final paidCtrl = TextEditingController(text: _totalAmount.toString());
     final discountCtrl = TextEditingController(text: '0');
+    String paymentMethod = 'cash';
 
     await showModalBottomSheet(
       context: context,
@@ -276,6 +277,19 @@ class _PosScreenState extends State<PosScreen> {
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: paymentMethod,
+                    decoration: const InputDecoration(labelText: 'Metode pembayaran', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 'cash', child: Text('Tunai')),
+                      DropdownMenuItem(value: 'transfer', child: Text('Transfer bank')),
+                      DropdownMenuItem(value: 'qris', child: Text('QRIS')),
+                      DropdownMenuItem(value: 'debit', child: Text('Kartu debit')),
+                      DropdownMenuItem(value: 'other', child: Text('Lainnya')),
+                    ],
+                    onChanged: (value) => setSheetState(() => paymentMethod = value ?? 'cash'),
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: paidCtrl,
                     keyboardType: TextInputType.number,
@@ -301,7 +315,7 @@ class _PosScreenState extends State<PosScreen> {
                       if (paid < payable || _savingTransaction) return;
                       setSheetState(() => _savingTransaction = true);
                       try {
-                        await _saveTransaction(paid: paid, change: change, discount: discount);
+                        await _saveTransaction(paid: paid, change: change, discount: discount, paymentMethod: paymentMethod);
                         if (ctx.mounted) {
                           setSheetState(() => _savingTransaction = false);
                           Navigator.pop(ctx);
@@ -328,7 +342,7 @@ class _PosScreenState extends State<PosScreen> {
     );
   }
 
-  Future<void> _saveTransaction({required int paid, required int change, required int discount}) async {
+  Future<void> _saveTransaction({required int paid, required int change, required int discount, required String paymentMethod}) async {
     final requestId = _pendingRequestId ?? '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
     _pendingRequestId = requestId;
     final invoice = 'INV-$requestId';
@@ -340,6 +354,7 @@ class _PosScreenState extends State<PosScreen> {
         requestId: requestId,
         paid: paid,
         discount: discount,
+        paymentMethod: paymentMethod,
         deviceId: 'kasir_android',
         items: items.map((item) => {'productId': item.product.id, 'qty': item.qty}).toList(),
       );
@@ -374,6 +389,7 @@ class _PosScreenState extends State<PosScreen> {
               paidAmount: Value(paid),
               changeAmount: Value(change),
               discountAmount: Value(discount),
+              paymentMethod: Value(paymentMethod),
             ),
           );
 
@@ -413,6 +429,11 @@ class _PosScreenState extends State<PosScreen> {
         );
       }
     });
+
+    await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+      storeId: Value(widget.storeId), movementType: 'in', category: 'Penjualan - $paymentMethod',
+      amount: total, referenceType: const Value('transaction'), referenceId: Value(trxId),
+    ));
 
     setState(() => _cart.clear());
     await _loadProducts();
