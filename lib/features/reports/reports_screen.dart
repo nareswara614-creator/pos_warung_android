@@ -24,7 +24,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _totalSales = 0;
   int _totalCost = 0;
   int _grossProfit = 0;
+  int _totalExpenses = 0;
+  int _netProfit = 0;
   int _transactionCount = 0;
+  Map<String, int> _paymentTotals = {};
   bool _hasUnknownCost = false;
   List<Transaction> _transactions = [];
   Map<int, List<TransactionItem>> _itemsByTransaction = {};
@@ -44,6 +47,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
       case 'month':
         start = DateTime(now.year, now.month, 1);
         end = DateTime(now.year, now.month + 1, 1);
+        break;
+      case 'year':
+        start = DateTime(now.year, 1, 1);
+        end = DateTime(now.year + 1, 1, 1);
         break;
       default:
         start = today;
@@ -72,6 +79,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
         groupedItems.putIfAbsent(item.transactionId, () => []).add(item);
       }
 
+      final expenseRows = await (widget.db.select(widget.db.expenses)
+            ..where((e) => e.storeId.equals(widget.storeId)))
+          .get();
+      final periodExpenses = expenseRows.where((e) => !e.createdAt.isBefore(start) && e.createdAt.isBefore(end)).toList();
+      final expenses = periodExpenses.fold(0, (sum, e) => sum + e.amount);
+      final paymentTotals = <String, int>{};
+      for (final transaction in activeRows) {
+        paymentTotals[transaction.paymentMethod] = (paymentTotals[transaction.paymentMethod] ?? 0) + transaction.totalAmount;
+      }
       final sales = activeRows.fold(0, (sum, t) => sum + t.totalAmount);
       final discounts = activeRows.fold(0, (sum, t) => sum + t.discountAmount);
       final knownCostItems = items.where((item) => item.unitCost > 0).toList();
@@ -89,6 +105,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _totalSales = sales;
         _totalCost = cost;
         _grossProfit = profit;
+        _totalExpenses = expenses;
+        _netProfit = profit - expenses;
+        _paymentTotals = paymentTotals;
         _transactionCount = activeRows.length;
         _hasUnknownCost = items.any((item) => item.unitCost <= 0);
         _loading = false;
@@ -198,12 +217,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
-  String get _periodLabel {
+  String _paymentLabel(String method) {\n    switch (method) {\n      case 'transfer': return 'Transfer bank';\n      case 'qris': return 'QRIS';\n      case 'debit': return 'Kartu debit';\n      case 'other': return 'Lainnya';\n      default: return 'Tunai';\n    }\n  }\n\n  String get _periodLabel {
     switch (_period) {
       case 'week':
         return 'Minggu ini';
       case 'month':
         return 'Bulan ini';
+      case 'year':
+        return 'Tahun ini';
       default:
         return 'Hari ini';
     }
@@ -255,6 +276,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ButtonSegment(value: 'today', label: Text('Harian')),
               ButtonSegment(value: 'week', label: Text('Mingguan')),
               ButtonSegment(value: 'month', label: Text('Bulanan')),
+              ButtonSegment(value: 'year', label: Text('Tahunan')),
             ],
             selected: {_period},
             onSelectionChanged: (selection) {
@@ -282,6 +304,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 _summaryCard('Omzet', _rupiah.format(_totalSales), Icons.payments_outlined, Colors.teal, 'Total penjualan'),
                 _summaryCard('Modal terjual', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_totalCost), Icons.account_balance_wallet_outlined, Colors.indigo, 'Modal barang terjual'),
                 _summaryCard('Laba kotor', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_grossProfit), Icons.trending_up, Colors.green, 'Sebelum biaya operasional'),
+                _summaryCard('Biaya operasional', _rupiah.format(_totalExpenses), Icons.money_off, Colors.orange, 'Tidak termasuk pembelian stok'),
+                _summaryCard('Laba bersih', _hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_netProfit), Icons.account_balance, Colors.teal, 'Laba kotor dikurangi biaya'),
                 Card(
                   elevation: 0,
                   child: Padding(
@@ -305,6 +329,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            const Text('Penjualan berdasarkan pembayaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            if (_paymentTotals.isEmpty)
+              const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada transaksi pada periode ini.'))
+            else
+              ..._paymentTotals.entries.map((entry) => ListTile(
+                dense: true,
+                title: Text(_paymentLabel(entry.key)),
+                trailing: Text(_rupiah.format(entry.value), style: const TextStyle(fontWeight: FontWeight.w600)),
+              )),
             if (_hasUnknownCost)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
