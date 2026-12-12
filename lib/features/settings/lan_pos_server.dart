@@ -135,6 +135,17 @@ class LanPosServer {
         await response.close();
         return;
       }
+      if (request.method == 'GET' && path == '/v1/store-profile') {
+        final profile = await (db.select(db.storeProfiles)
+              ..where((p) => p.storeId.equals('store_01')))
+            .getSingleOrNull();
+        await _write(response, HttpStatus.ok, {
+          'storeName': profile?.storeName ?? 'Warung POS',
+          'address': profile?.address,
+          'phone': profile?.phone,
+        });
+        return;
+      }
       if (request.method == 'GET' && path == '/v1/products') {
         final products = await (db.select(db.products)
               ..where((p) => p.storeId.equals('store_01'))
