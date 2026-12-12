@@ -173,6 +173,15 @@ class CashMovements extends Table {
   Transactions,
   TransactionItems,
   StockMovements,
+  Suppliers,
+  Purchases,
+  PurchaseItems,
+  SupplierPayments,
+  Expenses,
+  Customers,
+  Receivables,
+  ReceivablePayments,
+  CashMovements,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
@@ -188,6 +197,10 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'CREATE UNIQUE INDEX IF NOT EXISTS transactions_request_id_unique ON transactions (request_id)',
           );
+          await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS purchases_request_id_unique ON purchases (request_id)');
+          await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS supplier_payments_request_id_unique ON supplier_payments (request_id)');
+          await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS receivable_payments_request_id_unique ON receivable_payments (request_id)');
+          await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS cash_movements_request_id_unique ON cash_movements (request_id)');
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
