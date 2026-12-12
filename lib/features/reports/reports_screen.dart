@@ -484,11 +484,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final originalCashEntry = await (widget.db.select(widget.db.cashMovements)
               ..where((m) => m.referenceType.equals('transaction') & m.referenceId.equals(transaction.id) & m.movementType.equals('in')))
             .getSingleOrNull();
-        if (originalCashEntry != null) {
+        var refundPaidAmount = originalCashEntry?.amount ?? 0;
+        final receivable = await (widget.db.select(widget.db.receivables)
+              ..where((r) => r.transactionId.equals(transaction.id)))
+            .getSingleOrNull();
+        if (receivable != null) {
+          final payments = await (widget.db.select(widget.db.receivablePayments)
+                ..where((p) => p.receivableId.equals(receivable.id)))
+              .get();
+          refundPaidAmount += payments.fold<int>(0, (sum, payment) => sum + payment.amount);
+          await (widget.db.update(widget.db.receivables)..where((r) => r.id.equals(receivable.id))).write(
+            const ReceivablesCompanion(status: Value('cancelled')),
+          );
+        }
+        if (refundPaidAmount > 0) {
           await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
             storeId: Value(widget.storeId), movementType: 'out',
             category: 'Pengembalian dana pembatalan penjualan',
-            amount: transaction.totalAmount,
+            amount: refundPaidAmount,
             referenceType: const Value('transaction'),
             referenceId: Value(transaction.id),
             notes: Value('Pembatalan ${transaction.invoiceCode}'),
