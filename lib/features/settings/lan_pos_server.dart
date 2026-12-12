@@ -203,9 +203,10 @@ class LanPosServer {
     final requestId = (decoded['requestId'] ?? '').toString().trim();
     final paid = decoded['paid'];
     final discount = decoded['discount'] ?? 0;
+    final paymentMethod = (decoded['paymentMethod'] ?? 'cash').toString();
     final rawItems = decoded['items'];
     if (requestId.isEmpty || requestId.length > 100 ||
-        paid is! int || discount is! int || rawItems is! List || rawItems.isEmpty) {
+        paid is! int || discount is! int || !const ['cash', 'transfer', 'qris', 'debit', 'other'].contains(paymentMethod) || rawItems is! List || rawItems.isEmpty) {
       await _write(response, HttpStatus.badRequest, {'error': 'invalid_transaction'});
       return;
     }
@@ -274,6 +275,7 @@ class LanPosServer {
             paidAmount: Value(paid),
             changeAmount: Value(change),
             discountAmount: Value(discount),
+            paymentMethod: Value(paymentMethod),
           ),
         );
 
@@ -311,6 +313,11 @@ class LanPosServer {
             ),
           );
         }
+        await db.into(db.cashMovements).insert(CashMovementsCompanion.insert(
+          storeId: const Value('store_01'), movementType: 'in',
+          category: 'Penjualan - $paymentMethod', amount: total,
+          referenceType: const Value('transaction'), referenceId: Value(transactionId),
+        ));
       });
 
       await _write(response, HttpStatus.ok, {
