@@ -389,91 +389,219 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (transaction.status != 'completed') return;
     final items = _itemsByTransaction[transaction.id] ?? [];
     if (items.isEmpty) return;
+
     final remaining = <int, int>{};
     for (final item in items) {
       final prior = await (widget.db.select(widget.db.salesReturnItems)
             ..where((r) => r.transactionItemId.equals(item.id))).get();
-      remaining[item.id] = item.qty - prior.fold<int>(0, (sum, r) => sum + r.qty);
+      remaining[item.id] = (item.qty -
+          prior.fold<int>(0, (sum, row) => sum + row.qty)).clamp(0, item.qty);
     }
+
     final controllers = <int, TextEditingController>{
       for (final item in items) item.id: TextEditingController(text: '0'),
     };
     final reason = TextEditingController();
-    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Text('Retur barang • ${transaction.invoiceCode}'),
-      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ...items.map((item) => Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text('Terjual ${item.qty} • Sisa dapat diretur ${remaining[item.id]}'),
-          ])),
-          SizedBox(width: 72, child: TextField(controller: controllers[item.id], keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Retur'))),
-        ])),
-        TextField(controller: reason, decoration: const InputDecoration(labelText: 'Alasan retur')),
-      ]))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-        FilledButton(onPressed: () {
-          final any = items.any((item) => (int.tryParse(controllers[item.id]!.text) ?? 0) > 0);
-          if (any && reason.text.trim().isNotEmpty) Navigator.pop(ctx, true);
-        }, child: const Text('Simpan retur')),
-      ],
-    ));
-    if (accepted != true) return;
-    final quantities = <int, int>{};
-    for (final item in items) {
-      final qty = int.tryParse(controllers[item.id]!.text) ?? 0;
-      if (qty < 0 || qty > (remaining[item.id] ?? 0)) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Jumlah retur ${item.productName} tidak valid.')));
-        return;
-      }
-      if (qty > 0) quantities[item.id] = qty;
-    }
-    if (quantities.isEmpty) return;
-    final originalSubtotal = items.fold<int>(0, (sum, item) => sum + item.subtotal);
-    final grossRefund = items.where((item) => quantities.containsKey(item.id))
-        .fold<int>(0, (sum, item) => sum + item.unitPrice * quantities[item.id]!);
-    final refundAmount = refundAfterDiscount(
-      originalSubtotal: originalSubtotal,
-      discountAmount: transaction.discountAmount,
-      returnedGross: grossRefund,
-    );
-    await widget.db.transaction(() async {
-      final returnId = await widget.db.into(widget.db.salesReturns).insert(SalesReturnsCompanion.insert(
-        storeId: Value(widget.storeId), transactionId: transaction.id,
-        requestId: Value('RET-${DateTime.now().microsecondsSinceEpoch}'),
-        refundAmount: refundAmount, reason: reason.text.trim(),
-      ));
-      for (final item in items.where((item) => quantities.containsKey(item.id))) {
-        final qty = quantities[item.id]!;
-        await widget.db.into(widget.db.salesReturnItems).insert(SalesReturnItemsCompanion.insert(
-          returnId: returnId, transactionItemId: item.id, productId: item.productId,
-          productName: item.productName, qty: qty, unitPrice: item.unitPrice,
-          unitCost: item.unitCost, subtotal: item.unitPrice * qty,
-        ));
-        final product = await (widget.db.select(widget.db.products)..where((p) => p.id.equals(item.productId))).getSingleOrNull();
-        if (product != null) {
-          final nextStock = product.stock + qty;
-          await (widget.db.update(widget.db.products)..where((p) => p.id.equals(product.id))).write(
-            ProductsCompanion(stock: Value(nextStock), updatedAt: Value(DateTime.now())));
-          await widget.db.into(widget.db.stockMovements).insert(StockMovementsCompanion.insert(
-            storeId: Value(widget.storeId), productId: product.id, productName: item.productName,
-            qtyDelta: qty, stockBefore: product.stock, stockAfter: nextStock,
-            reason: 'Retur nota ${transaction.invoiceCode}: ${reason.text.trim()}',
-          ));
+    bool accepted = false;
+    try {
+      accepted = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text('Retur barang • ${transaction.invoiceCode}'),
+              content: SizedBox(
+                width: 420,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ...items.map((item) => Row(children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(item.productName,
+                                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  Text('Terjual ${item.qty} • Sisa dapat diretur ${remaining[item.id]}'),
+                                ],
+                              ),
+                            ),
+                            SizedBox(
+                              width: 72,
+                              child: TextField(
+                                controller: controllers[item.id],
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(labelText: 'Retur'),
+                              ),
+                            ),
+                          ])),
+                      TextField(
+                        controller: reason,
+                        decoration: const InputDecoration(labelText: 'Alasan retur'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    final any = items.any((item) =>
+                        (int.tryParse(controllers[item.id]!.text) ?? 0) > 0);
+                    if (any && reason.text.trim().isNotEmpty) {
+                      Navigator.pop(ctx, true);
+                    }
+                  },
+                  child: const Text('Simpan retur'),
+                ),
+              ],
+            ),
+          ) ??
+          false;
+      if (!accepted) return;
+
+      final quantities = <int, int>{};
+      for (final item in items) {
+        final raw = controllers[item.id]!.text.trim();
+        final qty = raw.isEmpty ? 0 : int.tryParse(raw);
+        if (qty == null || qty < 0 || qty > (remaining[item.id] ?? 0)) {
+          throw StateError('Jumlah retur ${item.productName} tidak valid.');
         }
+        if (qty > 0) quantities[item.id] = qty;
       }
-      await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-        storeId: Value(widget.storeId), movementType: 'out', category: 'Pengembalian penjualan',
-        amount: refundAmount, referenceType: const Value('sales_return'), referenceId: Value(returnId),
-        notes: Value('Retur ${transaction.invoiceCode}'),
-      ));
-    });
-    await _load();
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Retur tersimpan. Pengembalian dana ${_rupiah.format(refundAmount)} dan stok sudah diperbarui.')),
-    );
+      if (quantities.isEmpty) return;
+
+      // Re-check the sale and all prior returns inside the same write
+      // transaction. This prevents two rapid submissions from returning the
+      // same sold quantity twice.
+      final refundAmount = await widget.db.transaction(() async {
+        final current = await (widget.db.select(widget.db.transactions)
+              ..where((row) => row.id.equals(transaction.id)))
+            .getSingleOrNull();
+        if (current == null || current.status != 'completed') {
+          throw StateError('Nota sudah dibatalkan atau tidak tersedia.');
+        }
+        final currentItems = await (widget.db.select(widget.db.transactionItems)
+              ..where((row) => row.transactionId.equals(transaction.id)))
+            .get();
+        final currentById = {for (final item in currentItems) item.id: item};
+        final originalSubtotal = currentItems.fold<int>(
+            0, (sum, item) => sum + item.subtotal);
+        var grossRefund = 0;
+
+        for (final entry in quantities.entries) {
+          final item = currentById[entry.key];
+          if (item == null) {
+            throw StateError('Rincian barang nota berubah. Muat ulang laporan.');
+          }
+          final prior = await (widget.db.select(widget.db.salesReturnItems)
+                ..where((row) => row.transactionItemId.equals(item.id)))
+              .get();
+          final alreadyReturned =
+              prior.fold<int>(0, (sum, row) => sum + row.qty);
+          if (entry.value <= 0 || alreadyReturned + entry.value > item.qty) {
+            throw StateError(
+                'Jumlah retur ${item.productName} melebihi sisa yang dapat diretur.');
+          }
+          grossRefund += item.unitPrice * entry.value;
+        }
+
+        final refund = refundAfterDiscount(
+          originalSubtotal: originalSubtotal,
+          discountAmount: current.discountAmount,
+          returnedGross: grossRefund,
+        );
+        final returnId = await widget.db.into(widget.db.salesReturns).insert(
+              SalesReturnsCompanion.insert(
+                storeId: Value(widget.storeId),
+                transactionId: transaction.id,
+                requestId: Value('RET-${DateTime.now().microsecondsSinceEpoch}'),
+                refundAmount: refund,
+                reason: reason.text.trim(),
+              ),
+            );
+
+        for (final entry in quantities.entries) {
+          final item = currentById[entry.key]!;
+          final qty = entry.value;
+          final product = await (widget.db.select(widget.db.products)
+                ..where((row) => row.id.equals(item.productId)))
+              .getSingleOrNull();
+          if (product == null) {
+            throw StateError(
+                'Barang ${item.productName} tidak ditemukan; retur dibatalkan agar stok dan catatan tetap konsisten.');
+          }
+          final nextStock = product.stock + qty;
+          await widget.db.into(widget.db.salesReturnItems).insert(
+                SalesReturnItemsCompanion.insert(
+                  returnId: returnId,
+                  transactionItemId: item.id,
+                  productId: item.productId,
+                  productName: item.productName,
+                  qty: qty,
+                  unitPrice: item.unitPrice,
+                  unitCost: item.unitCost,
+                  subtotal: item.unitPrice * qty,
+                ),
+              );
+          await (widget.db.update(widget.db.products)
+                ..where((row) => row.id.equals(product.id)))
+              .write(ProductsCompanion(
+            stock: Value(nextStock),
+            updatedAt: Value(DateTime.now()),
+          ));
+          await widget.db.into(widget.db.stockMovements).insert(
+                StockMovementsCompanion.insert(
+                  storeId: Value(widget.storeId),
+                  productId: product.id,
+                  productName: item.productName,
+                  qtyDelta: qty,
+                  stockBefore: product.stock,
+                  stockAfter: nextStock,
+                  reason: 'Retur nota ${transaction.invoiceCode}: ${reason.text.trim()}',
+                ),
+              );
+        }
+
+        await widget.db.into(widget.db.cashMovements).insert(
+              CashMovementsCompanion.insert(
+                storeId: Value(widget.storeId),
+                movementType: 'out',
+                category: 'Pengembalian penjualan',
+                amount: refund,
+                referenceType: const Value('sales_return'),
+                referenceId: Value(returnId),
+                notes: Value('Retur ${transaction.invoiceCode}'),
+              ),
+            );
+        return refund;
+      });
+
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Retur tersimpan. Pengembalian dana ${_rupiah.format(refundAmount)} dan stok sudah diperbarui.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Retur gagal: $error')),
+        );
+      }
+    } finally {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+      reason.dispose();
+    }
   }
 
   Future<void> _reprintReceipt(Transaction transaction) async {
