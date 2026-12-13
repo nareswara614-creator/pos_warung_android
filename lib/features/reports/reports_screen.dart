@@ -354,8 +354,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ..where((p) => p.storeId.equals(widget.storeId)))
         .getSingleOrNull();
     final subtotal = items.fold<int>(0, (sum, item) => sum + item.subtotal);
-    final outstanding = (transaction.totalAmount - transaction.paidAmount)
-        .clamp(0, transaction.totalAmount).toInt();
+    final outstanding = _outstandingForTransaction(transaction);
     final document = pw.Document();
     document.addPage(pw.Page(
       pageFormat: PdfPageFormat.roll80,
