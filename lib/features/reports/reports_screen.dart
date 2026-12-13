@@ -337,6 +337,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final profile = await (widget.db.select(widget.db.storeProfiles)
           ..where((p) => p.storeId.equals(widget.storeId)))
         .getSingleOrNull();
+    final subtotal = items.fold<int>(0, (sum, item) => sum + item.subtotal);
+    final outstanding = (transaction.totalAmount - transaction.paidAmount)
+        .clamp(0, transaction.totalAmount).toInt();
     final document = pw.Document();
     document.addPage(pw.Page(
       pageFormat: PdfPageFormat.roll80,
@@ -355,9 +358,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ]),
         ])),
         pw.Divider(),
-        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('Total'), pw.Text(_rupiah.format(transaction.totalAmount))]),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('Subtotal'), pw.Text(_rupiah.format(subtotal))]),
+        if (transaction.discountAmount > 0)
+          pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+            pw.Text('Diskon'), pw.Text('-${_rupiah.format(transaction.discountAmount)}'),
+          ]),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('TOTAL'), pw.Text(_rupiah.format(transaction.totalAmount))]),
         pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('Bayar'), pw.Text(_rupiah.format(transaction.paidAmount))]),
-        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('Kembali'), pw.Text(_rupiah.format(transaction.changeAmount))]),
+        if (transaction.changeAmount >= 0)
+          pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+            pw.Text('Kembali'), pw.Text(_rupiah.format(transaction.changeAmount)),
+          ])
+        else
+          pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+            pw.Text('Sisa piutang'), pw.Text(_rupiah.format(outstanding)),
+          ]),
+        pw.Text('Metode: ${_paymentLabel(transaction.paymentMethod)}'),
         pw.Center(child: pw.Text('Terima kasih telah berbelanja')),
       ]),
     ));
