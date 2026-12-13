@@ -269,6 +269,21 @@ class AppDatabase extends _$AppDatabase {
           // Some existing installations can have a column from a newer schema
           // while user_version still points to an older migration. Make column
           // additions idempotent so opening the database preserves existing data.
+          Future<bool> tableExists(String tableName) async {
+            final rows = await customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+              variables: [Variable.withString(tableName)],
+            ).get();
+            return rows.isNotEmpty;
+          }
+
+          Future<void> createTableIfMissing(
+            String tableName,
+            Future<void> Function() createTable,
+          ) async {
+            if (!await tableExists(tableName)) await createTable();
+          }
+
           Future<void> addColumnIfMissing(
             String tableName,
             String columnName,
@@ -284,7 +299,7 @@ class AppDatabase extends _$AppDatabase {
                 () => m.addColumn(transactionItems, transactionItems.unitCost));
           }
           if (from < 3) {
-            await m.createTable(stockMovements);
+            await createTableIfMissing('stock_movements', () => m.createTable(stockMovements));
           }
           if (from < 4) {
             await addColumnIfMissing('transactions', 'discount_amount',
@@ -310,27 +325,27 @@ class AppDatabase extends _$AppDatabase {
                 () => m.addColumn(transactions, transactions.customerId));
             await addColumnIfMissing('transactions', 'due_date',
                 () => m.addColumn(transactions, transactions.dueDate));
-            await m.createTable(suppliers);
-            await m.createTable(purchases);
-            await m.createTable(purchaseItems);
-            await m.createTable(supplierPayments);
-            await m.createTable(expenses);
-            await m.createTable(customers);
-            await m.createTable(receivables);
-            await m.createTable(receivablePayments);
-            await m.createTable(cashMovements);
+            await createTableIfMissing('suppliers', () => m.createTable(suppliers));
+            await createTableIfMissing('purchases', () => m.createTable(purchases));
+            await createTableIfMissing('purchase_items', () => m.createTable(purchaseItems));
+            await createTableIfMissing('supplier_payments', () => m.createTable(supplierPayments));
+            await createTableIfMissing('expenses', () => m.createTable(expenses));
+            await createTableIfMissing('customers', () => m.createTable(customers));
+            await createTableIfMissing('receivables', () => m.createTable(receivables));
+            await createTableIfMissing('receivable_payments', () => m.createTable(receivablePayments));
+            await createTableIfMissing('cash_movements', () => m.createTable(cashMovements));
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS purchases_request_id_unique ON purchases (request_id)');
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS supplier_payments_request_id_unique ON supplier_payments (request_id)');
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS receivable_payments_request_id_unique ON receivable_payments (request_id)');
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS cash_movements_request_id_unique ON cash_movements (request_id)');
           }
           if (from < 7) {
-            await m.createTable(storeProfiles);
-            await m.createTable(printerSettings);
+            await createTableIfMissing('store_profiles', () => m.createTable(storeProfiles));
+            await createTableIfMissing('printer_settings', () => m.createTable(printerSettings));
           }
           if (from < 8) {
-            await m.createTable(salesReturns);
-            await m.createTable(salesReturnItems);
+            await createTableIfMissing('sales_returns', () => m.createTable(salesReturns));
+            await createTableIfMissing('sales_return_items', () => m.createTable(salesReturnItems));
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS sales_returns_request_id_unique ON sales_returns (request_id)');
           }
           if (from < 9) {
