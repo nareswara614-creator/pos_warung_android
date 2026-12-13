@@ -395,7 +395,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final prior = await (widget.db.select(widget.db.salesReturnItems)
             ..where((r) => r.transactionItemId.equals(item.id))).get();
       remaining[item.id] = (item.qty -
-          prior.fold<int>(0, (sum, row) => sum + row.qty)).clamp(0, item.qty);
+          prior.fold<int>(0, (sum, row) => sum + row.qty))
+          .clamp(0, item.qty)
+          .toInt();
     }
 
     final controllers = <int, TextEditingController>{
