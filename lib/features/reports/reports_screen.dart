@@ -305,7 +305,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           TextCellValue(_paymentLabel(t.paymentMethod)),
           IntCellValue(t.totalAmount),
           IntCellValue(t.paidAmount),
-          IntCellValue((t.totalAmount - t.paidAmount).clamp(0, t.totalAmount)),
+          IntCellValue((t.totalAmount - t.paidAmount).clamp(0, t.totalAmount).toInt()),
           TextCellValue(t.status),
         ]);
       }
