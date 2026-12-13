@@ -587,13 +587,40 @@ class _ReportsScreenState extends State<ReportsScreen> {
               );
         }
 
-        if (refund > 0) {
+        // A return first reduces any unpaid balance on the original sale.
+        // Only the portion already collected from the customer is paid back in cash.
+        final receivable = await (widget.db.select(widget.db.receivables)
+              ..where((row) => row.transactionId.equals(transaction.id)))
+            .getSingleOrNull();
+        var receivableReduction = 0;
+        if (receivable != null &&
+            receivable.storeId == widget.storeId &&
+            receivable.status != 'cancelled') {
+          final outstanding = (receivable.originalAmount - receivable.paidAmount)
+              .clamp(0, receivable.originalAmount)
+              .toInt();
+          receivableReduction = refund < outstanding ? refund : outstanding;
+          if (receivableReduction > 0) {
+            final adjustedOriginal = receivable.originalAmount - receivableReduction;
+            final nextStatus = adjustedOriginal <= receivable.paidAmount
+                ? 'paid'
+                : (receivable.paidAmount > 0 ? 'partial' : 'open');
+            await (widget.db.update(widget.db.receivables)
+                  ..where((row) => row.id.equals(receivable.id)))
+                .write(ReceivablesCompanion(
+              originalAmount: Value(adjustedOriginal),
+              status: Value(nextStatus),
+            ));
+          }
+        }
+        final cashRefund = refund - receivableReduction;
+        if (cashRefund > 0) {
           await widget.db.into(widget.db.cashMovements).insert(
                 CashMovementsCompanion.insert(
                   storeId: Value(widget.storeId),
                   movementType: 'out',
                   category: 'Pengembalian penjualan',
-                  amount: refund,
+                  amount: cashRefund,
                   referenceType: const Value('sales_return'),
                   referenceId: Value(returnId),
                   notes: Value('Retur ${transaction.invoiceCode}'),
@@ -608,7 +635,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Retur tersimpan. Pengembalian dana ${_rupiah.format(refundAmount)} dan stok sudah diperbarui.',
+              'Retur tersimpan. Piutang berkurang ${_rupiah.format(receivableReduction)}; pengembalian tunai ${_rupiah.format(refundAmount - receivableReduction)}. Stok sudah diperbarui.',
             ),
           ),
         );
