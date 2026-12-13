@@ -146,6 +146,10 @@ class LanPosServer {
         });
         return;
       }
+      if (request.method == 'GET' && path == '/v1/transactions/history') {
+        await _write(response, HttpStatus.ok, await _transactionHistory());
+        return;
+      }
       if (request.method == 'GET' && path == '/v1/finance/snapshot') {
         await _write(response, HttpStatus.ok, await _financeSnapshot());
         return;
@@ -189,6 +193,49 @@ class LanPosServer {
         try { await response.close(); } catch (_) {}
       }
     }
+  }
+
+  Future<Map<String, dynamic>> _transactionHistory() async {
+    return db.transaction(() async {
+      const storeId = 'store_01';
+      final transactions = await (db.select(db.transactions)
+            ..where((t) => t.storeId.equals(storeId))
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+            ..limit(100))
+          .get();
+      final ids = transactions.map((t) => t.id).toList();
+      final items = ids.isEmpty
+          ? <TransactionItem>[]
+          : await (db.select(db.transactionItems)
+                ..where((item) => item.transactionId.isIn(ids))
+                ..orderBy([(item) => OrderingTerm.asc(item.id)]))
+              .get();
+      final grouped = <int, List<TransactionItem>>{};
+      for (final item in items) {
+        grouped.putIfAbsent(item.transactionId, () => []).add(item);
+      }
+      return {
+        'schemaVersion': 1,
+        'transactions': transactions.map((t) => {
+          'id': t.id,
+          'invoice': t.invoiceCode,
+          'createdAt': t.createdAt.toIso8601String(),
+          'status': t.status,
+          'subtotal': (grouped[t.id] ?? []).fold<int>(0, (sum, item) => sum + item.subtotal),
+          'discount': t.discountAmount,
+          'total': t.totalAmount,
+          'paid': t.paidAmount,
+          'change': t.changeAmount,
+          'paymentMethod': t.paymentMethod,
+          'items': (grouped[t.id] ?? []).map((item) => {
+            'name': item.productName,
+            'qty': item.qty,
+            'price': item.unitPrice,
+            'subtotal': item.subtotal,
+          }).toList(),
+        }).toList(),
+      };
+    });
   }
 
   Future<Map<String, dynamic>> _financeSnapshot() async {
