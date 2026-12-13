@@ -132,8 +132,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
         // Payment-method totals represent money actually received at checkout.
         // Any unpaid remainder is reported separately as a receivable and must
         // not be counted as cash/transfer/QRIS collected yet.
+        final received = (transaction.paidAmount - transaction.changeAmount)
+            .clamp(0, transaction.totalAmount)
+            .toInt();
         paymentTotals[transaction.paymentMethod] =
-            (paymentTotals[transaction.paymentMethod] ?? 0) + transaction.paidAmount;
+            (paymentTotals[transaction.paymentMethod] ?? 0) + received;
       }
       final supplierPaymentRows = await (widget.db.select(widget.db.supplierPayments)
             ..where((p) => p.storeId.equals(widget.storeId)))
