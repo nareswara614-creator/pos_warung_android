@@ -51,6 +51,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   bool _hasUnknownCost = false;
   List<Transaction> _transactions = [];
   Map<int, List<TransactionItem>> _itemsByTransaction = {};
+  Map<int, int> _receivableBalancesByTransaction = {};
 
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
@@ -147,6 +148,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
       for (final payment in supplierPaymentRows.where((p) => !p.createdAt.isBefore(start) && p.createdAt.isBefore(end))) {
         supplierPaymentTotals[payment.paymentMethod] = (supplierPaymentTotals[payment.paymentMethod] ?? 0) + payment.amount;
       }
+      final receivableRows = await (widget.db.select(widget.db.receivables)
+            ..where((r) => r.storeId.equals(widget.storeId)))
+          .get();
+      final receivableBalances = <int, int>{
+        for (final receivable in receivableRows)
+          receivable.transactionId: receivable.status == 'cancelled'
+              ? 0
+              : effectiveReceivableBalance(
+                  transactionTotalAmount: receivable.originalAmount,
+                  paidAmount: receivable.paidAmount,
+                ),
+      };
       final receivablePaymentRows = await (widget.db.select(widget.db.receivablePayments)
             ..where((p) => p.storeId.equals(widget.storeId)))
           .get();
@@ -181,6 +194,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _transactions = rows.take(50).toList();
         _exportTransactions = rows;
         _itemsByTransaction = groupedItems;
+        _receivableBalancesByTransaction = receivableBalances;
         _totalSales = sales;
         _totalCost = cost;
         _grossProfit = profit;
@@ -257,7 +271,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               _paymentLabel(t.paymentMethod),
               _rupiah.format(t.totalAmount),
               _rupiah.format(t.paidAmount),
-              _rupiah.format(outstandingReceivableAmount(totalAmount: t.totalAmount, paidAmount: t.paidAmount)),
+              _rupiah.format(_outstandingForTransaction(t)),
               t.status == 'completed' ? 'Selesai' : 'Dibatalkan',
             ]).toList(),
           ),
@@ -594,27 +608,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ..where((row) => row.transactionId.equals(transaction.id)))
             .getSingleOrNull();
         receivableReduction = 0;
+        var receivableBalance = 0;
         if (receivable != null &&
             receivable.storeId == widget.storeId &&
             receivable.status != 'cancelled') {
-          final outstanding = (receivable.originalAmount - receivable.paidAmount)
-              .clamp(0, receivable.originalAmount)
-              .toInt();
-          receivableReduction = refund < outstanding ? refund : outstanding;
-          if (receivableReduction > 0) {
-            final adjustedOriginal = receivable.originalAmount - receivableReduction;
-            final nextStatus = adjustedOriginal <= receivable.paidAmount
-                ? 'paid'
-                : (receivable.paidAmount > 0 ? 'partial' : 'open');
-            await (widget.db.update(widget.db.receivables)
-                  ..where((row) => row.id.equals(receivable.id)))
-                .write(ReceivablesCompanion(
-              originalAmount: Value(adjustedOriginal),
-              status: Value(nextStatus),
-            ));
-          }
+          receivableBalance = effectiveReceivableBalance(
+            transactionTotalAmount: receivable.originalAmount,
+            paidAmount: receivable.paidAmount,
+          );
         }
-        final cashRefund = refund - receivableReduction;
+        final allocation = allocateReturnRefund(
+          refundAmount: refund,
+          receivableBalance: receivableBalance,
+        );
+        receivableReduction = allocation.receivableReduction;
+        if (receivable != null && receivableReduction > 0) {
+          final adjustedOriginal = receivable.originalAmount - receivableReduction;
+          final nextStatus = adjustedOriginal <= receivable.paidAmount
+              ? 'paid'
+              : (receivable.paidAmount > 0 ? 'partial' : 'open');
+          await (widget.db.update(widget.db.receivables)
+                ..where((row) => row.id.equals(receivable.id)))
+              .write(ReceivablesCompanion(
+            originalAmount: Value(adjustedOriginal),
+            status: Value(nextStatus),
+          ));
+        }
+        final cashRefund = allocation.cashRefund;
         if (cashRefund > 0) {
           await widget.db.into(widget.db.cashMovements).insert(
                 CashMovementsCompanion.insert(
@@ -826,6 +846,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
         );
       }
     }
+  }
+
+  int _outstandingForTransaction(Transaction transaction) {
+    return _receivableBalancesByTransaction[transaction.id] ??
+        outstandingReceivableAmount(
+          totalAmount: transaction.totalAmount,
+          paidAmount: transaction.paidAmount,
+        );
   }
 
   String _paymentLabel(String method) {
