@@ -51,6 +51,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   bool _hasUnknownCost = false;
   List<Transaction> _transactions = [];
   Map<int, List<TransactionItem>> _itemsByTransaction = {};
+  Map<int, List<SalesReturn>> _returnsByTransaction = {};
+  Map<int, List<SalesReturnItem>> _returnItemsByReturn = {};
   Map<int, int> _receivableBalancesByTransaction = {};
 
   Future<void> _load() async {
@@ -109,9 +111,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ..where((r) => r.storeId.equals(widget.storeId)))
           .get();
       final periodReturns = allReturns.where((r) => !r.createdAt.isBefore(start) && r.createdAt.isBefore(end)).toList();
-      final returnIds = periodReturns.map((r) => r.id).toList();
-      final returnItems = returnIds.isEmpty ? <SalesReturnItem>[] : await (widget.db.select(widget.db.salesReturnItems)
+      final returnIds = allReturns.map((r) => r.id).toList();
+      final allReturnItems = returnIds.isEmpty ? <SalesReturnItem>[] : await (widget.db.select(widget.db.salesReturnItems)
             ..where((r) => r.returnId.isIn(returnIds))).get();
+      final periodReturnIds = periodReturns.map((r) => r.id).toSet();
+      final returnItems = allReturnItems.where((item) => periodReturnIds.contains(item.returnId)).toList();
+      final returnsByTransaction = <int, List<SalesReturn>>{};
+      for (final item in allReturns) {
+        returnsByTransaction.putIfAbsent(item.transactionId, () => []).add(item);
+      }
+      final returnItemsByReturn = <int, List<SalesReturnItem>>{};
+      for (final item in allReturnItems) {
+        returnItemsByReturn.putIfAbsent(item.returnId, () => []).add(item);
+      }
       final returnAmount = periodReturns.fold(0, (sum, r) => sum + r.refundAmount);
       final returnedCost = returnItems.fold(0, (sum, r) => sum + r.unitCost * r.qty);
       final cashRows = await (widget.db.select(widget.db.cashMovements)
@@ -195,6 +207,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _transactions = rows.take(50).toList();
         _exportTransactions = rows;
         _itemsByTransaction = groupedItems;
+        _returnsByTransaction = returnsByTransaction;
+        _returnItemsByReturn = returnItemsByReturn;
         _receivableBalancesByTransaction = receivableBalances;
         _totalSales = sales;
         _totalCost = cost;
@@ -1111,6 +1125,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               ),
                             ),
                             Text(_rupiah.format(item.subtotal), style: const TextStyle(fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      )),
+                      ...(_returnsByTransaction[t.id] ?? []).map((returnRecord) => Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withValues(alpha: 0.08),
+                          border: Border.all(color: Colors.orange.withValues(alpha: 0.35)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('RETUR', style: TextStyle(fontWeight: FontWeight.bold)),
+                                Text(_rupiah.format(returnRecord.refundAmount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                            Text(_dateFmt.format(returnRecord.createdAt), style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+                            if (returnRecord.reason.trim().isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: Text('Alasan: ${returnRecord.reason}'),
+                              ),
+                            ...(_returnItemsByReturn[returnRecord.id] ?? []).map((returnItem) => Padding(
+                              padding: const EdgeInsets.only(top: 5),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(child: Text('${returnItem.productName} × ${returnItem.qty}')),
+                                  Text(_rupiah.format(returnItem.unitPrice * returnItem.qty)),
+                                ],
+                              ),
+                            )),
                           ],
                         ),
                       )),
