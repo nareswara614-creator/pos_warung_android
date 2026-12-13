@@ -7,7 +7,7 @@ import 'package:pos_warung_android/db/app_database.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('schema v8 to v9 migration preserves records and enables new idempotency keys', () async {
+  test('schema v8 to v9 migration tolerates an already-present request id column', () async {
     final directory = await Directory.systemTemp.createTemp('pos-warung-migration-');
     final file = File('${directory.path}/migration.sqlite');
 
@@ -42,7 +42,9 @@ void main() {
       ),
     );
 
-    // Recreate the v8 shape from a fresh database, then mark it as v8.
+    // Recreate a partially upgraded v8 shape from a fresh database, then mark it as v8.
+    // Keep stock_movements.request_id to simulate an interrupted migration where
+    // the column exists but user_version was not advanced.
     for (final index in [
       'stock_movements_request_id_unique',
       'suppliers_request_id_unique',
@@ -53,7 +55,6 @@ void main() {
       await oldDb.customStatement('DROP INDEX IF EXISTS $index');
     }
     for (final table in [
-      'stock_movements',
       'suppliers',
       'expenses',
       'customers',
