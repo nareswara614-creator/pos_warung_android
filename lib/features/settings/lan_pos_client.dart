@@ -129,6 +129,45 @@ class LanPosClient {
     }
   }
 
+  Future<List<Map<String, dynamic>>> fetchTransactionHistory() async {
+    final config = await loadConfig();
+    if (config == null) throw StateError('Mode kasir jaringan belum diatur.');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final request = await client.getUrl(Uri.parse('${config['url']}/v1/transactions/history'));
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${config['token']}');
+      final response = await request.close().timeout(const Duration(seconds: 12));
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>();
+        throw HttpException('Riwayat transaksi dari HP utama gagal dimuat (HTTP ${response.statusCode}).');
+      }
+      const maxBytes = 2 * 1024 * 1024;
+      if (response.contentLength > maxBytes) {
+        await response.drain<void>();
+        throw const FormatException('Riwayat transaksi terlalu besar untuk dimuat.');
+      }
+      final bytes = <int>[];
+      await for (final chunk in response.timeout(const Duration(seconds: 12))) {
+        if (bytes.length + chunk.length > maxBytes) {
+          throw const FormatException('Riwayat transaksi terlalu besar untuk dimuat.');
+        }
+        bytes.addAll(chunk);
+      }
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map<String, dynamic> || decoded['schemaVersion'] != 1 || decoded['transactions'] is! List) {
+        throw const FormatException('Format riwayat transaksi dari HP utama tidak valid.');
+      }
+      return (decoded['transactions'] as List).map((raw) {
+        if (raw is! Map<String, dynamic> || raw['items'] is! List) {
+          throw const FormatException('Detail riwayat transaksi tidak lengkap.');
+        }
+        return raw;
+      }).toList();
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<Map<String, dynamic>> fetchFinanceSnapshot() async {
     final config = await loadConfig();
     if (config == null) throw StateError('Mode kasir jaringan belum diatur.');
