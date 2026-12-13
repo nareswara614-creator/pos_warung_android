@@ -611,9 +611,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
             .getSingleOrNull();
         receivableReduction = 0;
         var receivableBalance = 0;
-        if (receivable != null &&
-            receivable.storeId == widget.storeId &&
-            receivable.status != 'cancelled') {
+        if (receivable != null) {
+          if (receivable.storeId != widget.storeId ||
+              receivable.status == 'cancelled') {
+            throw StateError(
+                'Data piutang nota tidak konsisten atau bukan milik toko ini. Retur dibatalkan agar kas dan piutang tetap aman.');
+          }
           receivableBalance = effectiveReceivableBalance(
             transactionTotalAmount: receivable.originalAmount,
             paidAmount: receivable.paidAmount,
