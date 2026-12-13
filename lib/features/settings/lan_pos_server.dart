@@ -352,9 +352,11 @@ class LanPosServer {
 
     var duplicate = false;
     late String invoice;
+    late int subtotal;
     late int total;
     late int finalPaid;
     late int finalChange;
+    final responseItems = <Map<String, dynamic>>[];
     try {
       await db.transaction(() async {
         final prior = await (db.select(db.transactions)
@@ -364,6 +366,14 @@ class LanPosServer {
           final priorItems = await (db.select(db.transactionItems)
                 ..where((item) => item.transactionId.equals(prior.id)))
               .get();
+          subtotal = priorItems.fold<int>(0, (sum, item) => sum + item.subtotal);
+          responseItems.addAll(priorItems.map((item) => {
+            'productId': item.productId,
+            'name': item.productName,
+            'qty': item.qty,
+            'price': item.unitPrice,
+            'subtotal': item.subtotal,
+          }));
           final priorQuantities = <int, int>{};
           for (final item in priorItems) {
             priorQuantities[item.productId] = (priorQuantities[item.productId] ?? 0) + item.qty;
@@ -394,10 +404,17 @@ class LanPosServer {
           products.add(product);
         }
 
-        final subtotal = products.fold<int>(
+        subtotal = products.fold<int>(
           0,
           (sum, product) => sum + product.sellPrice * quantities[product.id]!,
         );
+        responseItems.addAll(products.map((product) => {
+          'productId': product.id,
+          'name': product.name,
+          'qty': quantities[product.id]!,
+          'price': product.sellPrice,
+          'subtotal': product.sellPrice * quantities[product.id]!,
+        }));
         if (discount < 0 || discount > subtotal) throw StateError('Diskon tidak valid.');
         total = subtotal - discount;
         if (paid < 0) throw StateError('Nominal pembayaran tidak valid.');
@@ -476,9 +493,11 @@ class LanPosServer {
         'ok': true,
         'duplicate': duplicate,
         'invoice': invoice,
+        'subtotal': subtotal,
         'total': total,
         'paid': finalPaid,
         'change': finalChange,
+        'items': responseItems,
       });
     } on StateError catch (error) {
       await _write(response, HttpStatus.conflict, {'error': error.message});
