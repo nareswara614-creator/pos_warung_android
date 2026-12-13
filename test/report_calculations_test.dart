@@ -1,0 +1,60 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_warung_android/features/reports/report_calculations.dart';
+
+void main() {
+  group('receivedPaymentAmount', () {
+    test('counts only money actually received for a partial payment', () {
+      expect(receivedPaymentAmount(totalAmount: 100000, paidAmount: 40000), 40000);
+    });
+
+    test('caps overpayment at the sale total', () {
+      expect(receivedPaymentAmount(totalAmount: 100000, paidAmount: 120000), 100000);
+    });
+
+    test('does not report negative or zero totals as received', () {
+      expect(receivedPaymentAmount(totalAmount: 0, paidAmount: 500), 0);
+      expect(receivedPaymentAmount(totalAmount: 100000, paidAmount: -500), 0);
+    });
+  });
+
+  group('outstandingReceivableAmount', () {
+    test('returns the unpaid balance', () {
+      expect(outstandingReceivableAmount(totalAmount: 100000, paidAmount: 40000), 60000);
+    });
+
+    test('never returns a negative balance', () {
+      expect(outstandingReceivableAmount(totalAmount: 100000, paidAmount: 120000), 0);
+    });
+  });
+
+  group('refundAfterDiscount', () {
+    test('allocates a proportional discount to returned goods', () {
+      expect(refundAfterDiscount(
+        originalSubtotal: 100000,
+        discountAmount: 10000,
+        returnedGross: 50000,
+      ), 45000);
+    });
+
+    test('supports full returns and caps invalid returned gross', () {
+      expect(refundAfterDiscount(
+        originalSubtotal: 100000,
+        discountAmount: 10000,
+        returnedGross: 100000,
+      ), 90000);
+      expect(refundAfterDiscount(
+        originalSubtotal: 100000,
+        discountAmount: 10000,
+        returnedGross: 120000,
+      ), 90000);
+    });
+
+    test('handles zero subtotal safely', () {
+      expect(refundAfterDiscount(
+        originalSubtotal: 0,
+        discountAmount: 10000,
+        returnedGross: 50000,
+      ), 0);
+    });
+  });
+}
