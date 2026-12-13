@@ -417,9 +417,9 @@ class _PosScreenState extends State<PosScreen> {
       final currentProducts = <int, Product>{};
       for (final item in items) {
         final currentProduct = await (widget.db.select(widget.db.products)
-              ..where((p) => p.id.equals(item.product.id) & p.storeId.equals(widget.storeId)))
+              ..where((p) => p.id.equals(item.product.id)))
             .getSingleOrNull();
-        if (currentProduct == null || currentProduct.stock < item.qty) {
+        if (currentProduct == null || currentProduct.storeId != widget.storeId || currentProduct.stock < item.qty) {
           throw StateError('Stok ${item.product.name} tidak mencukupi atau barang sudah tidak tersedia. Muat ulang barang.');
         }
         if (currentProduct.sellPrice != item.product.sellPrice) {
