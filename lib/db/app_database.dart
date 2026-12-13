@@ -349,11 +349,19 @@ class AppDatabase extends _$AppDatabase {
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS sales_returns_request_id_unique ON sales_returns (request_id)');
           }
           if (from < 9) {
-            await m.addColumn(stockMovements, stockMovements.requestId);
-            await m.addColumn(suppliers, suppliers.requestId);
-            await m.addColumn(expenses, expenses.requestId);
-            await m.addColumn(customers, customers.requestId);
-            await m.addColumn(receivables, receivables.requestId);
+            // A previous interrupted/partially applied migration may already
+            // have added some request_id columns while user_version is still 8.
+            // Check every table independently before altering it.
+            await addColumnIfMissing('stock_movements', 'request_id',
+                () => m.addColumn(stockMovements, stockMovements.requestId));
+            await addColumnIfMissing('suppliers', 'request_id',
+                () => m.addColumn(suppliers, suppliers.requestId));
+            await addColumnIfMissing('expenses', 'request_id',
+                () => m.addColumn(expenses, expenses.requestId));
+            await addColumnIfMissing('customers', 'request_id',
+                () => m.addColumn(customers, customers.requestId));
+            await addColumnIfMissing('receivables', 'request_id',
+                () => m.addColumn(receivables, receivables.requestId));
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS stock_movements_request_id_unique ON stock_movements (request_id)');
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS suppliers_request_id_unique ON suppliers (request_id)');
             await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS expenses_request_id_unique ON expenses (request_id)');
