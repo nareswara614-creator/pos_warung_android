@@ -132,7 +132,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         // Payment-method totals represent money actually received at checkout.
         // Any unpaid remainder is reported separately as a receivable and must
         // not be counted as cash/transfer/QRIS collected yet.
-        final received = (transaction.paidAmount - transaction.changeAmount)
+        final received = transaction.paidAmount
             .clamp(0, transaction.totalAmount)
             .toInt();
         paymentTotals[transaction.paymentMethod] =
