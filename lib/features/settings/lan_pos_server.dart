@@ -192,6 +192,7 @@ class LanPosServer {
   }
 
   Future<Map<String, dynamic>> _financeSnapshot() async {
+    return db.transaction(() async {
     // The LAN server currently exposes the active store only. Keep every
     // collection scoped to the same store so another store's records cannot
     // leak into the secondary cashier's finance view.
@@ -282,6 +283,7 @@ class LanPosServer {
         'deviceId': v.deviceId, 'createdAt': date(v.createdAt),
       }).toList(),
     };
+    });
   }
 
   bool _authorized(HttpRequest request) {
