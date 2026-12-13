@@ -153,12 +153,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
           .get();
       final receivableBalances = <int, int>{
         for (final receivable in receivableRows)
-          receivable.transactionId: receivable.status == 'cancelled'
-              ? 0
-              : effectiveReceivableBalance(
-                  transactionTotalAmount: receivable.originalAmount,
-                  paidAmount: receivable.paidAmount,
-                ),
+          if (receivable.transactionId != null)
+            receivable.transactionId!: receivable.status == 'cancelled'
+                ? 0
+                : effectiveReceivableBalance(
+                    transactionTotalAmount: receivable.originalAmount,
+                    paidAmount: receivable.paidAmount,
+                  ),
       };
       final receivablePaymentRows = await (widget.db.select(widget.db.receivablePayments)
             ..where((p) => p.storeId.equals(widget.storeId)))
