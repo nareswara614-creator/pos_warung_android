@@ -284,19 +284,29 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
     final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
     if (ok != true || value == null || value <= 0 || value > balance) { if (ok == true) _message('Pembayaran melebihi sisa utang.'); return; }
-    await widget.db.transaction(() async {
-      await (widget.db.update(widget.db.purchases)..where((p) => p.id.equals(purchase.id))).write(
-        PurchasesCompanion(paidAmount: Value(purchase.paidAmount + value)));
-      await widget.db.into(widget.db.supplierPayments).insert(SupplierPaymentsCompanion.insert(
-        requestId: Value(_newRequestId('supplier-payment')), storeId: Value(widget.storeId), supplierId: Value(purchase.supplierId), purchaseId: Value(purchase.id),
-        amount: value, paymentMethod: Value(paymentMethod),
-      ));
-      await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-        storeId: Value(widget.storeId), movementType: 'out', category: 'Pelunasan utang pemasok - $paymentMethod',
-        requestId: Value(_newRequestId('cash-supplier')), amount: value, referenceType: const Value('purchase'), referenceId: Value(purchase.id),
-      ));
-    });
-    await _load();
+    try {
+      await widget.db.transaction(() async {
+        final current = await (widget.db.select(widget.db.purchases)
+              ..where((p) => p.id.equals(purchase.id) & p.storeId.equals(widget.storeId)))
+            .getSingleOrNull();
+        if (current == null || value > current.totalAmount - current.paidAmount) {
+          throw StateError('Sisa utang pemasok sudah berubah. Muat ulang data sebelum membayar.');
+        }
+        await (widget.db.update(widget.db.purchases)..where((p) => p.id.equals(current.id))).write(
+          PurchasesCompanion(paidAmount: Value(current.paidAmount + value)));
+        await widget.db.into(widget.db.supplierPayments).insert(SupplierPaymentsCompanion.insert(
+          requestId: Value(_newRequestId('supplier-payment')), storeId: Value(widget.storeId), supplierId: Value(current.supplierId), purchaseId: Value(current.id),
+          amount: value, paymentMethod: Value(paymentMethod),
+        ));
+        await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+          storeId: Value(widget.storeId), movementType: 'out', category: 'Pelunasan utang pemasok - $paymentMethod',
+          requestId: Value(_newRequestId('cash-supplier')), amount: value, referenceType: const Value('purchase'), referenceId: Value(current.id),
+        ));
+      });
+      await _load();
+    } catch (error) {
+      _message('Pembayaran pemasok tidak tersimpan: $error');
+    }
   }
 
   Future<void> _adjustStock() async {
@@ -444,19 +454,29 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
     final value = int.tryParse(amount.text.replaceAll(RegExp(r'[^0-9]'), ''));
     if (ok != true || value == null || value <= 0 || value > balance) { if (ok == true) _message('Jumlah melebihi sisa piutang.'); return; }
-    await widget.db.transaction(() async {
-      final paid = receivable.paidAmount + value;
-      await (widget.db.update(widget.db.receivables)..where((r) => r.id.equals(receivable.id))).write(
-        ReceivablesCompanion(paidAmount: Value(paid), status: Value(paid >= receivable.originalAmount ? 'paid' : 'partial')));
-      await widget.db.into(widget.db.receivablePayments).insert(ReceivablePaymentsCompanion.insert(
-        requestId: Value(_newRequestId('receivable-payment')), storeId: Value(widget.storeId), receivableId: receivable.id, amount: value, paymentMethod: Value(paymentMethod),
-      ));
-      await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
-        storeId: Value(widget.storeId), movementType: 'in', category: 'Penerimaan piutang pelanggan - $paymentMethod',
-        requestId: Value(_newRequestId('cash-receivable')), amount: value, referenceType: const Value('receivable'), referenceId: Value(receivable.id),
-      ));
-    });
-    await _load();
+    try {
+      await widget.db.transaction(() async {
+        final current = await (widget.db.select(widget.db.receivables)
+              ..where((r) => r.id.equals(receivable.id) & r.storeId.equals(widget.storeId)))
+            .getSingleOrNull();
+        if (current == null || value > current.originalAmount - current.paidAmount) {
+          throw StateError('Sisa piutang sudah berubah. Muat ulang data sebelum menerima pembayaran.');
+        }
+        final paid = current.paidAmount + value;
+        await (widget.db.update(widget.db.receivables)..where((r) => r.id.equals(current.id))).write(
+          ReceivablesCompanion(paidAmount: Value(paid), status: Value(paid >= current.originalAmount ? 'paid' : 'partial')));
+        await widget.db.into(widget.db.receivablePayments).insert(ReceivablePaymentsCompanion.insert(
+          requestId: Value(_newRequestId('receivable-payment')), storeId: Value(widget.storeId), receivableId: current.id, amount: value, paymentMethod: Value(paymentMethod),
+        ));
+        await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
+          storeId: Value(widget.storeId), movementType: 'in', category: 'Penerimaan piutang pelanggan - $paymentMethod',
+          requestId: Value(_newRequestId('cash-receivable')), amount: value, referenceType: const Value('receivable'), referenceId: Value(current.id),
+        ));
+      });
+      await _load();
+    } catch (error) {
+      _message('Penerimaan piutang tidak tersimpan: $error');
+    }
   }
 
   String? _customerName(int? id) {
