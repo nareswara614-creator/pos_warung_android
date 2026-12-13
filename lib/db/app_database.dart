@@ -266,28 +266,50 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('CREATE UNIQUE INDEX IF NOT EXISTS sales_returns_request_id_unique ON sales_returns (request_id)');
         },
         onUpgrade: (m, from, to) async {
+          // Some existing installations can have a column from a newer schema
+          // while user_version still points to an older migration. Make column
+          // additions idempotent so opening the database preserves existing data.
+          Future<void> addColumnIfMissing(
+            String tableName,
+            String columnName,
+            Future<void> Function() addColumn,
+          ) async {
+            final columns = await customSelect('PRAGMA table_info("$tableName")').get();
+            final exists = columns.any((row) => row.data['name'] == columnName);
+            if (!exists) await addColumn();
+          }
+
           if (from < 2) {
-            await m.addColumn(transactionItems, transactionItems.unitCost);
+            await addColumnIfMissing('transaction_items', 'unit_cost',
+                () => m.addColumn(transactionItems, transactionItems.unitCost));
           }
           if (from < 3) {
             await m.createTable(stockMovements);
           }
           if (from < 4) {
-            await m.addColumn(transactions, transactions.discountAmount);
-            await m.addColumn(transactions, transactions.status);
-            await m.addColumn(transactions, transactions.voidReason);
-            await m.addColumn(transactions, transactions.voidedAt);
+            await addColumnIfMissing('transactions', 'discount_amount',
+                () => m.addColumn(transactions, transactions.discountAmount));
+            await addColumnIfMissing('transactions', 'status',
+                () => m.addColumn(transactions, transactions.status));
+            await addColumnIfMissing('transactions', 'void_reason',
+                () => m.addColumn(transactions, transactions.voidReason));
+            await addColumnIfMissing('transactions', 'voided_at',
+                () => m.addColumn(transactions, transactions.voidedAt));
           }
           if (from < 5) {
-            await m.addColumn(transactions, transactions.requestId);
+            await addColumnIfMissing('transactions', 'request_id',
+                () => m.addColumn(transactions, transactions.requestId));
             await customStatement(
               'CREATE UNIQUE INDEX IF NOT EXISTS transactions_request_id_unique ON transactions (request_id)',
             );
           }
           if (from < 6) {
-            await m.addColumn(transactions, transactions.paymentMethod);
-            await m.addColumn(transactions, transactions.customerId);
-            await m.addColumn(transactions, transactions.dueDate);
+            await addColumnIfMissing('transactions', 'payment_method',
+                () => m.addColumn(transactions, transactions.paymentMethod));
+            await addColumnIfMissing('transactions', 'customer_id',
+                () => m.addColumn(transactions, transactions.customerId));
+            await addColumnIfMissing('transactions', 'due_date',
+                () => m.addColumn(transactions, transactions.dueDate));
             await m.createTable(suppliers);
             await m.createTable(purchases);
             await m.createTable(purchaseItems);
