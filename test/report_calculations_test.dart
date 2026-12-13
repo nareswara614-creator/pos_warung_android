@@ -80,4 +80,39 @@ void main() {
       ), 0);
     });
   });
+
+  group('incrementalRefundAfterDiscount', () {
+    test('makes split partial refunds equal the cumulative refund entitlement', () {
+      final first = incrementalRefundAfterDiscount(
+        originalSubtotal: 3,
+        discountAmount: 1,
+        previouslyReturnedGross: 0,
+        currentReturnedGross: 1,
+        previouslyRefundedAmount: 0,
+      );
+      final second = incrementalRefundAfterDiscount(
+        originalSubtotal: 3,
+        discountAmount: 1,
+        previouslyReturnedGross: 1,
+        currentReturnedGross: 2,
+        previouslyRefundedAmount: first,
+      );
+      expect(first + second, 2);
+      expect(first + second, refundAfterDiscount(
+        originalSubtotal: 3,
+        discountAmount: 1,
+        returnedGross: 3,
+      ));
+    });
+
+    test('does not refund more than the current returned goods value', () {
+      expect(incrementalRefundAfterDiscount(
+        originalSubtotal: 100000,
+        discountAmount: 10000,
+        previouslyReturnedGross: 50000,
+        currentReturnedGross: 10000,
+        previouslyRefundedAmount: 45000,
+      ), 9000);
+    });
+  });
 }
