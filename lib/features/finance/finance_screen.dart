@@ -121,12 +121,33 @@ class _FinanceScreenState extends State<FinanceScreen> {
     final amount = TextEditingController();
     final notes = TextEditingController();
     String? evidencePath;
+    DateTime expenseDate = DateTime.now();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
       title: const Text('Catat biaya operasional'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: category, decoration: const InputDecoration(labelText: 'Kategori', hintText: 'Listrik, sewa, transportasi...')),
         TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah rupiah')),
         TextField(controller: notes, decoration: const InputDecoration(labelText: 'Catatan (opsional)')),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.calendar_today),
+          title: const Text('Tanggal biaya'),
+          subtitle: Text(DateFormat('dd MMMM yyyy', 'id_ID').format(expenseDate)),
+          trailing: const Icon(Icons.edit_calendar),
+          onTap: () async {
+            final pickedDate = await showDatePicker(
+              context: ctx,
+              initialDate: expenseDate,
+              firstDate: DateTime(2000),
+              lastDate: DateTime.now().add(const Duration(days: 365)),
+            );
+            if (pickedDate != null) {
+              setDialog(() => expenseDate = DateTime(
+                pickedDate.year, pickedDate.month, pickedDate.day,
+              ));
+            }
+          },
+        ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () async {
@@ -157,10 +178,12 @@ class _FinanceScreenState extends State<FinanceScreen> {
         requestId: Value(_newRequestId('expense')), storeId: Value(widget.storeId), category: category.text.trim(), amount: value,
         notes: Value(notes.text.trim().isEmpty ? null : notes.text.trim()),
         evidencePath: Value(evidencePath),
+        createdAt: Value(expenseDate),
       ));
       await widget.db.into(widget.db.cashMovements).insert(CashMovementsCompanion.insert(
         storeId: Value(widget.storeId), movementType: 'out', category: 'Biaya operasional: ${category.text.trim()}',
         requestId: Value(_newRequestId('cash-expense')), amount: value, referenceType: const Value('expense'), referenceId: Value(id),
+        createdAt: Value(expenseDate),
       ));
     });
     await _load();
