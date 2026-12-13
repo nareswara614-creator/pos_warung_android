@@ -36,6 +36,21 @@ int refundAfterDiscount({
 }
 
 
+/// Splits a return refund between reducing the unpaid receivable and cash paid back.
+/// Outstanding debt is reduced first; only the excess is a cash refund.
+({int receivableReduction, int cashRefund}) allocateReturnRefund({
+  required int refundAmount,
+  required int receivableBalance,
+}) {
+  final refund = refundAmount.clamp(0, 1 << 62).toInt();
+  final balance = receivableBalance.clamp(0, 1 << 62).toInt();
+  final reduction = refund < balance ? refund : balance;
+  return (
+    receivableReduction: reduction,
+    cashRefund: refund - reduction,
+  );
+}
+
 /// Calculates the additional refund for this return, based on the cumulative
 /// returned value. This makes the final refund independent of how many
 /// separate partial-return operations were used.
