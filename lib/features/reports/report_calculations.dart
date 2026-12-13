@@ -36,6 +36,18 @@ int refundAfterDiscount({
 }
 
 
+/// Computes the remaining balance using the adjusted receivable amount when present.
+/// A return may reduce the invoice balance after the original transaction was paid.
+int effectiveReceivableBalance({
+  required int transactionTotalAmount,
+  required int paidAmount,
+  int? adjustedOriginalAmount,
+}) {
+  final amount = adjustedOriginalAmount ?? transactionTotalAmount;
+  if (amount <= 0) return 0;
+  return (amount - paidAmount).clamp(0, amount).toInt();
+}
+
 /// Splits a return refund between reducing the unpaid receivable and cash paid back.
 /// Outstanding debt is reduced first; only the excess is a cash refund.
 ({int receivableReduction, int cashRefund}) allocateReturnRefund({
