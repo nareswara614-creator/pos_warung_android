@@ -242,9 +242,12 @@ class _PosScreenState extends State<PosScreen> {
     final discountCtrl = TextEditingController(text: '0');
     String paymentMethod = 'cash';
 
-    await showModalBottomSheet(
+    try {
+      await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
@@ -324,11 +327,10 @@ class _PosScreenState extends State<PosScreen> {
                       setSheetState(() => _savingTransaction = true);
                       try {
                         await _saveTransaction(paid: paid, change: change, discount: discount, paymentMethod: paymentMethod);
-                        if (ctx.mounted) {
-                          setSheetState(() => _savingTransaction = false);
-                          Navigator.pop(ctx);
-                        }
+                        if (mounted) setState(() => _savingTransaction = false);
+                        if (ctx.mounted) Navigator.pop(ctx);
                       } catch (error) {
+                        if (mounted) setState(() => _savingTransaction = false);
                         if (ctx.mounted) setSheetState(() => _savingTransaction = false);
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -347,7 +349,11 @@ class _PosScreenState extends State<PosScreen> {
           },
         );
       },
-    );
+      );
+    } finally {
+      paidCtrl.dispose();
+      discountCtrl.dispose();
+    }
   }
 
   Future<void> _saveTransaction({required int paid, required int change, required int discount, required String paymentMethod}) async {
