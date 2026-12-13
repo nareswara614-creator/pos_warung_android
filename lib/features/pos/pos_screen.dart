@@ -372,18 +372,31 @@ class _PosScreenState extends State<PosScreen> {
         deviceId: 'kasir_android',
         items: items.map((item) => {'productId': item.product.id, 'qty': item.qty}).toList(),
       );
+      final serverItems = (result['items'] as List<dynamic>).map((raw) {
+        final item = raw as Map<String, dynamic>;
+        return <String, dynamic>{
+          'name': item['name'] as String,
+          'qty': item['qty'] as int,
+          'price': item['price'] as int,
+          'subtotal': item['subtotal'] as int,
+        };
+      }).toList();
+      final serverSubtotal = result['subtotal'] as int;
+      final serverTotal = result['total'] as int;
+      final serverPaid = result['paid'] as int;
+      final serverChange = result['change'] as int;
       await _printReceiptSafely(
         invoice: (result['invoice'] ?? invoice).toString(),
-        items: items.map((item) => {'name': item.product.name, 'qty': item.qty, 'price': item.product.sellPrice, 'subtotal': item.subtotal}).toList(),
-        subtotal: _totalAmount, discount: discount, total: total, paid: paid,
-        change: result['change'] as int? ?? change, paymentMethod: paymentMethod,
+        items: serverItems,
+        subtotal: serverSubtotal, discount: discount, total: serverTotal, paid: serverPaid,
+        change: serverChange, paymentMethod: paymentMethod,
       );
       if (mounted) setState(() => _cart.clear());
       await _loadProducts();
       _pendingRequestId = null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Transaksi ${result['invoice']} tersimpan • ${((result['change'] as int) >= 0) ? 'Kembalian ${_rupiah.format(result['change'] as int)}' : 'Sisa piutang ${_rupiah.format((result['change'] as int).abs())}'}')),
+          SnackBar(content: Text('Transaksi ${result['invoice']} tersimpan • ${serverChange >= 0 ? 'Kembalian ${_rupiah.format(serverChange)}' : 'Sisa piutang ${_rupiah.format(serverChange.abs())}'}')),
         );
       }
       return;
