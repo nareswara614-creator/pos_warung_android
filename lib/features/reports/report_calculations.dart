@@ -17,6 +17,9 @@ int outstandingReceivableAmount({
 }
 
 /// Calculates a proportional refund after allocating the original sale discount.
+///
+/// BigInt keeps the allocation deterministic for large transaction values and
+/// avoids floating-point rounding errors when splitting a discount.
 int refundAfterDiscount({
   required int originalSubtotal,
   required int discountAmount,
@@ -25,6 +28,9 @@ int refundAfterDiscount({
   if (originalSubtotal <= 0 || returnedGross <= 0) return 0;
   final gross = returnedGross.clamp(0, originalSubtotal).toInt();
   final discount = discountAmount.clamp(0, originalSubtotal).toInt();
-  final allocatedDiscount = (discount * gross / originalSubtotal).round();
+  final denominator = BigInt.from(originalSubtotal) * BigInt.two;
+  final numerator = BigInt.from(discount) * BigInt.from(gross) * BigInt.two +
+      BigInt.from(originalSubtotal);
+  final allocatedDiscount = (numerator ~/ denominator).toInt();
   return (gross - allocatedDiscount).clamp(0, gross).toInt();
 }
