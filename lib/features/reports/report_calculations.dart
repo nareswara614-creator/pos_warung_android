@@ -34,3 +34,25 @@ int refundAfterDiscount({
   final allocatedDiscount = (numerator ~/ denominator).toInt();
   return (gross - allocatedDiscount).clamp(0, gross).toInt();
 }
+
+
+/// Calculates the additional refund for this return, based on the cumulative
+/// returned value. This makes the final refund independent of how many
+/// separate partial-return operations were used.
+int incrementalRefundAfterDiscount({
+  required int originalSubtotal,
+  required int discountAmount,
+  required int previouslyReturnedGross,
+  required int currentReturnedGross,
+  required int previouslyRefundedAmount,
+}) {
+  final cumulativeGross = previouslyReturnedGross + currentReturnedGross;
+  final cumulativeEntitlement = refundAfterDiscount(
+    originalSubtotal: originalSubtotal,
+    discountAmount: discountAmount,
+    returnedGross: cumulativeGross,
+  );
+  return (cumulativeEntitlement - previouslyRefundedAmount)
+      .clamp(0, currentReturnedGross)
+      .toInt();
+}
