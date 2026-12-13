@@ -201,12 +201,27 @@ class LanPosClient {
         'items': items,
       }));
       final response = await request.close().timeout(const Duration(seconds: 12));
-      final body = await response.transform(utf8.decoder).join();
-      final data = jsonDecode(body) as Map<String, dynamic>;
-      if (response.statusCode != HttpStatus.ok) {
-        throw HttpException((data['error'] ?? 'Transaksi gagal di server pusat').toString());
+      if (response.contentLength > 64 * 1024) {
+        await response.drain<void>();
+        throw const FormatException('Respons transaksi dari HP utama terlalu besar.');
       }
-      return data;
+      const maxResponseBytes = 64 * 1024;
+      final responseBytes = <int>[];
+      await for (final chunk in response.timeout(const Duration(seconds: 12))) {
+        if (responseBytes.length + chunk.length > maxResponseBytes) {
+          throw const FormatException('Respons transaksi dari HP utama terlalu besar.');
+        }
+        responseBytes.addAll(chunk);
+      }
+      final body = utf8.decode(responseBytes);
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Format respons transaksi dari HP utama tidak valid.');
+      }
+      if (response.statusCode != HttpStatus.ok) {
+        throw HttpException((decoded['error'] ?? 'Transaksi gagal di server pusat').toString());
+      }
+      return decoded;
     } finally {
       client.close(force: true);
     }
