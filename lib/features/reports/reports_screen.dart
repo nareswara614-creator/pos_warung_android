@@ -228,6 +228,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           pw.Text('Retur / refund: ${_rupiah.format(_totalReturns)}'),
           pw.Text('Biaya operasional: ${_rupiah.format(_totalExpenses)}'),
           pw.Text('Laba bersih: ${_hasUnknownCost ? 'Belum lengkap' : _rupiah.format(_netProfit)}'),
+          pw.Text('Margin laba bersih: ${_hasUnknownCost ? 'Belum lengkap' : '${_netMargin.toStringAsFixed(2)}%'}'),
           pw.SizedBox(height: 6),
           pw.Text('ARUS DANA', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
           pw.Text('Saldo awal dana: ${_rupiah.format(_fundsOpening)}'),
@@ -244,12 +245,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
           if (_hasUnknownCost) pw.Text('Catatan: laba belum lengkap karena ada barang tanpa harga modal.'),
           pw.SizedBox(height: 14),
           pw.TableHelper.fromTextArray(
-            headers: ['Nota', 'Tanggal', 'Pembayaran', 'Total', 'Status'],
+            headers: ['Nota', 'Tanggal', 'Metode', 'Total', 'Dibayar', 'Piutang', 'Status'],
             data: _exportTransactions.map((t) => [
               t.invoiceCode,
               _dateFmt.format(t.createdAt),
               _paymentLabel(t.paymentMethod),
               _rupiah.format(t.totalAmount),
+              _rupiah.format(t.paidAmount),
+              _rupiah.format((t.totalAmount - t.paidAmount).clamp(0, t.totalAmount)),
               t.status == 'completed' ? 'Selesai' : 'Dibatalkan',
             ]).toList(),
           ),
@@ -294,13 +297,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
       for (final e in _supplierPaymentTotals.entries) { sheet.appendRow([TextCellValue(_paymentLabel(e.key)), IntCellValue(e.value)]); }
       if (_hasUnknownCost) sheet.appendRow([TextCellValue('Catatan'), TextCellValue('Laba belum lengkap karena ada barang tanpa harga modal.')]);
       sheet.appendRow([]);
-      sheet.appendRow(['Nota', 'Tanggal', 'Metode pembayaran', 'Total', 'Status'].map((v) => TextCellValue(v)).toList());
+      sheet.appendRow(['Nota', 'Tanggal', 'Metode pembayaran', 'Total', 'Dibayar', 'Piutang', 'Status'].map((v) => TextCellValue(v)).toList());
       for (final t in _exportTransactions) {
         sheet.appendRow([
           TextCellValue(t.invoiceCode),
           TextCellValue(_dateFmt.format(t.createdAt)),
           TextCellValue(_paymentLabel(t.paymentMethod)),
           IntCellValue(t.totalAmount),
+          IntCellValue(t.paidAmount),
+          IntCellValue((t.totalAmount - t.paidAmount).clamp(0, t.totalAmount)),
           TextCellValue(t.status),
         ]);
       }
