@@ -479,6 +479,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       // Re-check the sale and all prior returns inside the same write
       // transaction. This prevents two rapid submissions from returning the
       // same sold quantity twice.
+      var receivableReduction = 0;
       final refundAmount = await widget.db.transaction(() async {
         final current = await (widget.db.select(widget.db.transactions)
               ..where((row) => row.id.equals(transaction.id)))
@@ -592,7 +593,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final receivable = await (widget.db.select(widget.db.receivables)
               ..where((row) => row.transactionId.equals(transaction.id)))
             .getSingleOrNull();
-        var receivableReduction = 0;
+        receivableReduction = 0;
         if (receivable != null &&
             receivable.storeId == widget.storeId &&
             receivable.status != 'cancelled') {
