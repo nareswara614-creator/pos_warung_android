@@ -7,7 +7,7 @@ import 'package:pos_warung_android/db/app_database.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('schema v8 to v9 migration preserves existing finance and stock records', () async {
+  test('schema v8 to v9 migration preserves records and enables new idempotency keys', () async {
     final directory = await Directory.systemTemp.createTemp('pos-warung-migration-');
     final file = File('${directory.path}/migration.sqlite');
 
@@ -15,14 +15,14 @@ void main() {
     final productId = await oldDb.into(oldDb.products).insert(
       ProductsCompanion.insert(name: 'Barang lama', stock: const Value(7)),
     );
-    final supplierId = await oldDb.into(oldDb.suppliers).insert(
+    final customerId = await oldDb.into(oldDb.customers).insert(
+      CustomersCompanion.insert(name: 'Pelanggan lama'),
+    );
+    await oldDb.into(oldDb.suppliers).insert(
       SuppliersCompanion.insert(name: 'Pemasok lama'),
     );
     await oldDb.into(oldDb.expenses).insert(
       ExpensesCompanion.insert(category: 'Listrik', amount: 45000),
-    );
-    final customerId = await oldDb.into(oldDb.customers).insert(
-      CustomersCompanion.insert(name: 'Pelanggan lama'),
     );
     await oldDb.into(oldDb.receivables).insert(
       ReceivablesCompanion.insert(
@@ -80,11 +80,64 @@ void main() {
     await migratedDb.into(migratedDb.suppliers).insert(
       SuppliersCompanion.insert(name: 'Pemasok baru', requestId: const Value('supplier-v9')),
     );
+    await migratedDb.into(migratedDb.expenses).insert(
+      ExpensesCompanion.insert(
+        category: 'Internet',
+        amount: 100000,
+        requestId: const Value('expense-v9'),
+      ),
+    );
+    await migratedDb.into(migratedDb.customers).insert(
+      CustomersCompanion.insert(name: 'Pelanggan baru', requestId: const Value('customer-v9')),
+    );
+    await migratedDb.into(migratedDb.receivables).insert(
+      ReceivablesCompanion.insert(
+        invoiceCode: 'PIUTANG-BARU',
+        originalAmount: 25000,
+        requestId: const Value('receivable-v9'),
+      ),
+    );
+    await migratedDb.into(migratedDb.stockMovements).insert(
+      StockMovementsCompanion.insert(
+        productId: productId,
+        productName: 'Barang lama',
+        qtyDelta: 2,
+        stockBefore: 7,
+        stockAfter: 9,
+        reason: 'Penyesuaian v9',
+        requestId: const Value('stock-v9'),
+      ),
+    );
+
     expect(
       (await (migratedDb.select(migratedDb.suppliers)
             ..where((row) => row.requestId.equals('supplier-v9')))
           .getSingle()).name,
       'Pemasok baru',
+    );
+    expect(
+      (await (migratedDb.select(migratedDb.expenses)
+            ..where((row) => row.requestId.equals('expense-v9')))
+          .getSingle()).amount,
+      100000,
+    );
+    expect(
+      (await (migratedDb.select(migratedDb.customers)
+            ..where((row) => row.requestId.equals('customer-v9')))
+          .getSingle()).name,
+      'Pelanggan baru',
+    );
+    expect(
+      (await (migratedDb.select(migratedDb.receivables)
+            ..where((row) => row.requestId.equals('receivable-v9')))
+          .getSingle()).originalAmount,
+      25000,
+    );
+    expect(
+      (await (migratedDb.select(migratedDb.stockMovements)
+            ..where((row) => row.requestId.equals('stock-v9')))
+          .getSingle()).stockAfter,
+      9,
     );
   });
 }
