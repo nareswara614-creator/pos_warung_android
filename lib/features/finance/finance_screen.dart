@@ -482,7 +482,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         final current = await (widget.db.select(widget.db.receivables)
               ..where((r) => r.id.equals(receivable.id)))
             .getSingleOrNull();
-        if (current == null || current.storeId != widget.storeId || value > max(0, current.originalAmount - current.paidAmount)) {
+        if (current == null || current.storeId != widget.storeId || current.status == 'cancelled' || value > max(0, current.originalAmount - current.paidAmount)) {
           throw StateError('Sisa piutang sudah berubah. Muat ulang data sebelum menerima pembayaran.');
         }
         final paid = current.paidAmount + value;
