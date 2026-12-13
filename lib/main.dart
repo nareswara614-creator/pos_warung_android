@@ -26,6 +26,8 @@ class PosWarungBootstrap extends StatefulWidget {
 class _PosWarungBootstrapState extends State<PosWarungBootstrap> {
   Object? _startupError;
   bool _loading = true;
+  AppDatabase? _db;
+  bool? _lanClientMode;
 
   @override
   void initState() {
@@ -41,7 +43,7 @@ class _PosWarungBootstrapState extends State<PosWarungBootstrap> {
       });
     }
     try {
-      final db = AppDatabase();
+      final db = _db ??= AppDatabase();
       // Do not let secure-storage initialization hold Android on the native
       // splash screen indefinitely. A timeout shows a recoverable startup
       // screen without silently switching a configured cashier to local mode.
@@ -53,7 +55,10 @@ class _PosWarungBootstrapState extends State<PosWarungBootstrap> {
             .timeout(const Duration(seconds: 20));
       }
       if (!mounted) return;
-      runApp(PosWarungApp(db: db, lanClientMode: lanClientConfig != null));
+      setState(() {
+        _lanClientMode = lanClientConfig != null;
+        _loading = false;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -72,7 +77,9 @@ class _PosWarungBootstrapState extends State<PosWarungBootstrap> {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
-      home: Scaffold(
+      home: _db != null && _lanClientMode != null
+          ? HomeShell(db: _db!, lanClientMode: _lanClientMode!)
+          : Scaffold(
         body: SafeArea(
           child: Center(
             child: Padding(
