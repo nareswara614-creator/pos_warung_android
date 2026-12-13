@@ -11,14 +11,118 @@ import 'features/settings/settings_screen.dart';
 import 'features/settings/lan_pos_client.dart';
 import 'features/vision/ai_vision_service.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final db = AppDatabase();
-  final lanClientConfig = await LanPosClient().loadConfig();
-  if (lanClientConfig == null) {
-    await SampleWarungSeeder.seedIfEmpty(db, storeId: 'store_01');
+  runApp(const PosWarungBootstrap());
+}
+
+class PosWarungBootstrap extends StatefulWidget {
+  const PosWarungBootstrap({super.key});
+
+  @override
+  State<PosWarungBootstrap> createState() => _PosWarungBootstrapState();
+}
+
+class _PosWarungBootstrapState extends State<PosWarungBootstrap> {
+  Object? _startupError;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
   }
-  runApp(PosWarungApp(db: db, lanClientMode: lanClientConfig != null));
+
+  Future<void> _initialize() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _startupError = null;
+      });
+    }
+    try {
+      final db = AppDatabase();
+      // Do not let secure-storage initialization hold Android on the native
+      // splash screen indefinitely. A timeout shows a recoverable startup
+      // screen without silently switching a configured cashier to local mode.
+      final lanClientConfig = await LanPosClient()
+          .loadConfig()
+          .timeout(const Duration(seconds: 12));
+      if (lanClientConfig == null) {
+        await SampleWarungSeeder.seedIfEmpty(db, storeId: 'store_01')
+            .timeout(const Duration(seconds: 20));
+      }
+      if (!mounted) return;
+      runApp(PosWarungApp(db: db, lanClientMode: lanClientConfig != null));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _startupError = error;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'POS Warung Lite',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        useMaterial3: true,
+      ),
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: _loading
+                  ? const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
+                        Text('Menyiapkan POS Warung...'),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.warning_amber_rounded, size: 48),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Aplikasi belum berhasil dimulai',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Pemeriksaan konfigurasi atau database melewati batas waktu atau mengalami kendala. Data tidak dihapus dan mode kasir tidak diubah.',
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_startupError != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _startupError.toString(),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: _initialize,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Coba lagi'),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class PosWarungApp extends StatelessWidget {
