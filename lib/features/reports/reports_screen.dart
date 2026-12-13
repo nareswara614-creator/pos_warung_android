@@ -86,12 +86,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ..where((t) => t.storeId.equals(widget.storeId))
             ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
           .get();
+      // Keep period transactions separate from the detail list: a return
+      // recorded in this period may belong to a sale from an earlier period.
       final rows = allRows
           .where((t) => !t.createdAt.isBefore(start) && t.createdAt.isBefore(end))
           .toList();
+      final allReturns = await (widget.db.select(widget.db.salesReturns)
+            ..where((r) => r.storeId.equals(widget.storeId)))
+          .get();
+      final periodReturns = allReturns
+          .where((r) => !r.createdAt.isBefore(start) && r.createdAt.isBefore(end))
+          .toList();
+      final returnTransactionIds = periodReturns.map((r) => r.transactionId).toSet();
+      final periodTransactionIds = rows.map((t) => t.id).toSet();
+      final displayRows = allRows
+          .where((t) => periodTransactionIds.contains(t.id) || returnTransactionIds.contains(t.id))
+          .toList();
 
+      // Financial calculations below must use rows/activeRows only. displayRows
+      // adds older invoices solely so users can inspect the return context.
       final activeRows = rows.where((t) => t.status == 'completed').toList();
-      final ids = rows.map((t) => t.id).toList();
+      final ids = displayRows.map((t) => t.id).toList();
       final items = ids.isEmpty
           ? <TransactionItem>[]
           : await (widget.db.select(widget.db.transactionItems)
@@ -108,10 +123,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
           .get();
       final periodExpenses = expenseRows.where((e) => !e.createdAt.isBefore(start) && e.createdAt.isBefore(end)).toList();
       final expenses = periodExpenses.fold(0, (sum, e) => sum + e.amount);
-      final allReturns = await (widget.db.select(widget.db.salesReturns)
-            ..where((r) => r.storeId.equals(widget.storeId)))
-          .get();
-      final periodReturns = allReturns.where((r) => !r.createdAt.isBefore(start) && r.createdAt.isBefore(end)).toList();
       final returnIds = allReturns.map((r) => r.id).toList();
       final allReturnItems = returnIds.isEmpty ? <SalesReturnItem>[] : await (widget.db.select(widget.db.salesReturnItems)
             ..where((r) => r.returnId.isIn(returnIds))).get();
@@ -205,7 +216,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
       if (!mounted) return;
       setState(() {
-        _transactions = rows.take(50).toList();
+        _transactions = displayRows.take(50).toList();
         _exportTransactions = rows;
         _itemsByTransaction = groupedItems;
         _returnsByTransaction = returnsByTransaction;
