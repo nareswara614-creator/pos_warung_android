@@ -27,6 +27,31 @@ void main() {
     });
   });
 
+  group('effectiveReceivableBalance', () {
+    test('uses the reduced invoice amount after a return', () {
+      expect(effectiveReceivableBalance(
+        transactionTotalAmount: 100000,
+        paidAmount: 30000,
+        adjustedOriginalAmount: 70000,
+      ), 40000);
+    });
+
+    test('does not show a negative balance when return makes invoice fully paid', () {
+      expect(effectiveReceivableBalance(
+        transactionTotalAmount: 100000,
+        paidAmount: 50000,
+        adjustedOriginalAmount: 45000,
+      ), 0);
+    });
+
+    test('falls back to original transaction total when no adjusted amount exists', () {
+      expect(effectiveReceivableBalance(
+        transactionTotalAmount: 100000,
+        paidAmount: 25000,
+      ), 75000);
+    });
+  });
+
   group('allocateReturnRefund', () {
     test('reduces outstanding receivable before returning cash', () {
       final allocation = allocateReturnRefund(refundAmount: 80000, receivableBalance: 70000);
