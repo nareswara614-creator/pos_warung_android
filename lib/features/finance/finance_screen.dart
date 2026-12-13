@@ -132,7 +132,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.calendar_today),
           title: const Text('Tanggal biaya'),
-          subtitle: Text(DateFormat('dd MMMM yyyy', 'id_ID').format(expenseDate)),
+          subtitle: Text(DateFormat('dd/MM/yyyy').format(expenseDate)),
           trailing: const Icon(Icons.edit_calendar),
           onTap: () async {
             final pickedDate = await showDatePicker(
