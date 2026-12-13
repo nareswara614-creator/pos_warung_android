@@ -27,6 +27,26 @@ void main() {
     });
   });
 
+  group('allocateReturnRefund', () {
+    test('reduces outstanding receivable before returning cash', () {
+      final allocation = allocateReturnRefund(refundAmount: 80000, receivableBalance: 70000);
+      expect(allocation.receivableReduction, 70000);
+      expect(allocation.cashRefund, 10000);
+    });
+
+    test('uses the full return value to reduce debt when it is still outstanding', () {
+      final allocation = allocateReturnRefund(refundAmount: 30000, receivableBalance: 60000);
+      expect(allocation.receivableReduction, 30000);
+      expect(allocation.cashRefund, 0);
+    });
+
+    test('returns cash when the sale has no outstanding receivable', () {
+      final allocation = allocateReturnRefund(refundAmount: 25000, receivableBalance: 0);
+      expect(allocation.receivableReduction, 0);
+      expect(allocation.cashRefund, 25000);
+    });
+  });
+
   group('refundAfterDiscount', () {
     test('allocates a proportional discount to returned goods', () {
       expect(refundAfterDiscount(
