@@ -530,22 +530,35 @@ class _PosScreenState extends State<PosScreen> {
     required int change,
     required String paymentMethod,
   }) async {
-    final error = await ReceiptPrinterService(widget.db, deviceId: _remoteMode ? 'cashier' : 'main').printReceipt(
-      storeId: widget.storeId,
-      fallbackStoreName: widget.storeName,
-      invoice: invoice,
-      items: items,
-      subtotal: subtotal,
-      discount: discount,
-      total: total,
-      paid: paid,
-      change: change,
-      paymentMethod: paymentMethod,
-    );
-    if (error != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Transaksi tersimpan, tetapi cetak struk gagal: $error. Struk dapat dicetak ulang dari riwayat.')),
+    try {
+      final error = await ReceiptPrinterService(
+        widget.db,
+        deviceId: _remoteMode ? 'cashier' : 'main',
+      ).printReceipt(
+        storeId: widget.storeId,
+        fallbackStoreName: widget.storeName,
+        invoice: invoice,
+        items: items,
+        subtotal: subtotal,
+        discount: discount,
+        total: total,
+        paid: paid,
+        change: change,
+        paymentMethod: paymentMethod,
       );
+      if (error != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Transaksi tersimpan, tetapi cetak struk gagal: $error. Struk dapat dicetak ulang dari riwayat.')),
+        );
+      }
+    } catch (error) {
+      // Printing is a post-commit convenience. A settings/database error here
+      // must never make a successfully saved sale look like a failed sale.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Transaksi tersimpan, tetapi struk gagal diproses: $error. Periksa pengaturan printer dan cetak ulang dari riwayat.')),
+        );
+      }
     }
   }
 
