@@ -98,10 +98,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
           .where((r) => !r.createdAt.isBefore(start) && r.createdAt.isBefore(end))
           .toList();
       final returnTransactionIds = periodReturns.map((r) => r.transactionId).toSet();
-      final periodTransactionIds = rows.map((t) => t.id).toSet();
-      final displayRows = allRows
-          .where((t) => periodTransactionIds.contains(t.id) || returnTransactionIds.contains(t.id))
-          .toList();
+      final recentPeriodRows = rows.take(50).toList();
+      final recentPeriodIds = recentPeriodRows.map((t) => t.id).toSet();
+      // Keep the normal 50-invoice limit, but always include the source
+      // invoice for every return in this period, even if that old invoice
+      // falls outside the 50 most recent sales.
+      final displayRows = <Transaction>[
+        ...recentPeriodRows,
+        ...allRows.where((t) =>
+            returnTransactionIds.contains(t.id) && !recentPeriodIds.contains(t.id)),
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       // Financial calculations below must use rows/activeRows only. displayRows
       // adds older invoices solely so users can inspect the return context.
@@ -216,7 +222,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
       if (!mounted) return;
       setState(() {
-        _transactions = displayRows.take(50).toList();
+        _transactions = displayRows;
         _exportTransactions = rows;
         _itemsByTransaction = groupedItems;
         _returnsByTransaction = returnsByTransaction;
