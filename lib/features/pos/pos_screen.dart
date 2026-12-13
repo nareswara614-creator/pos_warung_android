@@ -241,6 +241,7 @@ class _PosScreenState extends State<PosScreen> {
     final paidCtrl = TextEditingController(text: _totalAmount.toString());
     final discountCtrl = TextEditingController(text: '0');
     String paymentMethod = 'cash';
+    var checkoutSaving = false;
 
     try {
       await showModalBottomSheet(
@@ -257,7 +258,9 @@ class _PosScreenState extends State<PosScreen> {
             final payable = _totalAmount - discount;
             final change = paid - payable;
 
-            return Padding(
+            return PopScope(
+              canPop: !checkoutSaving,
+              child: Padding(
               padding: EdgeInsets.only(
                 left: 16,
                 right: 16,
@@ -324,12 +327,16 @@ class _PosScreenState extends State<PosScreen> {
                   FilledButton(
                     onPressed: () async {
                       if (paid < 0 || _savingTransaction) return;
-                      setSheetState(() => _savingTransaction = true);
+                      setSheetState(() {
+                        checkoutSaving = true;
+                        _savingTransaction = true;
+                      });
                       try {
                         await _saveTransaction(paid: paid, change: change, discount: discount, paymentMethod: paymentMethod);
                         if (mounted) setState(() => _savingTransaction = false);
                         if (ctx.mounted) Navigator.pop(ctx);
                       } catch (error) {
+                        checkoutSaving = false;
                         if (mounted) setState(() => _savingTransaction = false);
                         if (ctx.mounted) setSheetState(() => _savingTransaction = false);
                         if (mounted) {
@@ -344,6 +351,7 @@ class _PosScreenState extends State<PosScreen> {
                         : const Text('Simpan Transaksi'),
                   ),
                 ],
+              ),
               ),
             );
           },
