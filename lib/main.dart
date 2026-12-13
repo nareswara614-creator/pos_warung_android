@@ -5,6 +5,7 @@ import 'features/dashboard/dashboard_screen.dart';
 import 'features/inventory/inventory_screen.dart';
 import 'features/pos/pos_screen.dart';
 import 'features/reports/reports_screen.dart';
+import 'features/reports/lan_history_screen.dart';
 import 'features/finance/finance_screen.dart';
 import 'features/finance/lan_finance_screen.dart';
 import 'features/settings/settings_screen.dart';
@@ -213,7 +214,7 @@ class _HomeShellState extends State<HomeShell> {
       visionService: _visionService,
     );
     final screens = widget.lanClientMode
-        ? <Widget>[cashierScreen, const LanFinanceScreen(), SettingsScreen(db: widget.db, lanClientMode: widget.lanClientMode)]
+        ? <Widget>[cashierScreen, LanHistoryScreen(db: widget.db, storeId: _activeStoreId), const LanFinanceScreen(), SettingsScreen(db: widget.db, lanClientMode: widget.lanClientMode)]
         : <Widget>[
             DashboardScreen(db: widget.db, storeId: _activeStoreId),
             cashierScreen,
@@ -237,6 +238,7 @@ class _HomeShellState extends State<HomeShell> {
         destinations: widget.lanClientMode
             ? const [
                 NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
                 NavigationDestination(icon: Icon(Icons.account_balance_outlined), label: 'Keuangan'),
                 NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
               ]
