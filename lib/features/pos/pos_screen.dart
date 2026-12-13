@@ -412,7 +412,22 @@ class _PosScreenState extends State<PosScreen> {
       return;
     }
 
+    final confirmedItems = <Map<String, dynamic>>[];
     await widget.db.transaction(() async {
+      final currentProducts = <int, Product>{};
+      for (final item in items) {
+        final currentProduct = await (widget.db.select(widget.db.products)
+              ..where((p) => p.id.equals(item.product.id) & p.storeId.equals(widget.storeId)))
+            .getSingleOrNull();
+        if (currentProduct == null || currentProduct.stock < item.qty) {
+          throw StateError('Stok ${item.product.name} tidak mencukupi atau barang sudah tidak tersedia. Muat ulang barang.');
+        }
+        if (currentProduct.sellPrice != item.product.sellPrice) {
+          throw StateError('Harga ${currentProduct.name} berubah. Muat ulang daftar barang dan periksa kembali total sebelum menyimpan.');
+        }
+        currentProducts[item.product.id] = currentProduct;
+      }
+
       final trxId = await widget.db.into(widget.db.transactions).insert(
             TransactionsCompanion.insert(
               storeId: Value(widget.storeId),
@@ -427,24 +442,25 @@ class _PosScreenState extends State<PosScreen> {
           );
 
       for (final item in items) {
+        final currentProduct = currentProducts[item.product.id]!;
+        final itemSubtotal = currentProduct.sellPrice * item.qty;
         await widget.db.into(widget.db.transactionItems).insert(
               TransactionItemsCompanion.insert(
                 transactionId: trxId,
-                productId: item.product.id,
-                productName: item.product.name,
+                productId: currentProduct.id,
+                productName: currentProduct.name,
                 qty: Value(item.qty),
-                unitPrice: Value(item.product.sellPrice),
-                subtotal: Value(item.subtotal),
-                unitCost: Value(item.product.costPrice),
+                unitPrice: Value(currentProduct.sellPrice),
+                subtotal: Value(itemSubtotal),
+                unitCost: Value(currentProduct.costPrice),
               ),
             );
-
-        final currentProduct = await (widget.db.select(widget.db.products)
-              ..where((p) => p.id.equals(item.product.id)))
-            .getSingleOrNull();
-        if (currentProduct == null || currentProduct.stock < item.qty) {
-          throw StateError('Stok ${item.product.name} tidak mencukupi. Muat ulang barang.');
-        }
+        confirmedItems.add({
+          'name': currentProduct.name,
+          'qty': item.qty,
+          'price': currentProduct.sellPrice,
+          'subtotal': itemSubtotal,
+        });
         final nextStock = currentProduct.stock - item.qty;
         await (widget.db.update(widget.db.products)
               ..where((p) => p.id.equals(item.product.id)))
@@ -481,7 +497,7 @@ class _PosScreenState extends State<PosScreen> {
 
     await _printReceiptSafely(
       invoice: invoice,
-      items: items.map((item) => {'name': item.product.name, 'qty': item.qty, 'price': item.product.sellPrice, 'subtotal': item.subtotal}).toList(),
+      items: confirmedItems,
       subtotal: _totalAmount, discount: discount, total: total, paid: paid,
       change: change, paymentMethod: paymentMethod,
     );
