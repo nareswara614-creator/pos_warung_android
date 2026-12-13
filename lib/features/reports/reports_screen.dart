@@ -325,7 +325,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           TextCellValue(_paymentLabel(t.paymentMethod)),
           IntCellValue(t.totalAmount),
           IntCellValue(t.paidAmount),
-          IntCellValue(outstandingReceivableAmount(totalAmount: t.totalAmount, paidAmount: t.paidAmount)),
+          IntCellValue(_outstandingForTransaction(t)),
           TextCellValue(t.status),
         ]);
       }
