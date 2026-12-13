@@ -70,7 +70,9 @@ class _LanHistoryScreenState extends State<LanHistoryScreen> {
         discount: transaction['discount'] as int,
         total: transaction['total'] as int,
         paid: transaction['paid'] as int,
-        change: transaction['change'] as int,
+        change: (transaction['receivable'] as int) > 0
+            ? -(transaction['receivable'] as int)
+            : transaction['change'] as int,
         paymentMethod: transaction['paymentMethod'].toString(),
         createdAt: DateTime.parse(transaction['createdAt'].toString()),
       );
@@ -152,8 +154,8 @@ class _LanHistoryScreenState extends State<LanHistoryScreen> {
                     Text('Total: ${_rupiah.format(total)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                     Text('Dibayar: ${_rupiah.format(paid)}'),
                     Text('Metode: ${_paymentLabel(transaction['paymentMethod'].toString())}'),
-                    if ((transaction['change'] as int) < 0)
-                      Text('Sisa piutang: ${_rupiah.format((transaction['change'] as int).abs())}'),
+                    if ((transaction['receivable'] as int) > 0)
+                      Text('Sisa piutang: ${_rupiah.format(transaction['receivable'] as int)}'),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: status == 'completed' && !_printing.contains(invoice) ? () => _reprint(transaction) : null,
