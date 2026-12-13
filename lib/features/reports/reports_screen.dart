@@ -511,10 +511,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
           grossRefund += item.unitPrice * entry.value;
         }
 
-        final refund = refundAfterDiscount(
+        final priorReturns = await (widget.db.select(widget.db.salesReturns)
+              ..where((row) => row.transactionId.equals(transaction.id)))
+            .get();
+        final priorReturnIds = priorReturns.map((row) => row.id).toList();
+        final priorReturnItems = priorReturnIds.isEmpty
+            ? <SalesReturnItem>[]
+            : await (widget.db.select(widget.db.salesReturnItems)
+                  ..where((row) => row.returnId.isIn(priorReturnIds)))
+                .get();
+        final previouslyReturnedGross = priorReturnItems.fold<int>(
+          0,
+          (sum, row) => sum + row.unitPrice * row.qty,
+        );
+        final previouslyRefundedAmount = priorReturns.fold<int>(
+          0,
+          (sum, row) => sum + row.refundAmount,
+        );
+        final refund = incrementalRefundAfterDiscount(
           originalSubtotal: originalSubtotal,
           discountAmount: current.discountAmount,
-          returnedGross: grossRefund,
+          previouslyReturnedGross: previouslyReturnedGross,
+          currentReturnedGross: grossRefund,
+          previouslyRefundedAmount: previouslyRefundedAmount,
         );
         final returnId = await widget.db.into(widget.db.salesReturns).insert(
               SalesReturnsCompanion.insert(
@@ -568,17 +587,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
               );
         }
 
-        await widget.db.into(widget.db.cashMovements).insert(
-              CashMovementsCompanion.insert(
-                storeId: Value(widget.storeId),
-                movementType: 'out',
-                category: 'Pengembalian penjualan',
-                amount: refund,
-                referenceType: const Value('sales_return'),
-                referenceId: Value(returnId),
-                notes: Value('Retur ${transaction.invoiceCode}'),
-              ),
-            );
+        if (refund > 0) {
+          await widget.db.into(widget.db.cashMovements).insert(
+                CashMovementsCompanion.insert(
+                  storeId: Value(widget.storeId),
+                  movementType: 'out',
+                  category: 'Pengembalian penjualan',
+                  amount: refund,
+                  referenceType: const Value('sales_return'),
+                  referenceId: Value(returnId),
+                  notes: Value('Retur ${transaction.invoiceCode}'),
+                ),
+              );
+        }
         return refund;
       });
 
