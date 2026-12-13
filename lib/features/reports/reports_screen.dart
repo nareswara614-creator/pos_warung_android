@@ -7,6 +7,7 @@ import 'package:pdf/pdf.dart';
 import 'package:excel_community/excel_community.dart';
 import 'package:intl/intl.dart';
 import '../../db/app_database.dart';
+import 'report_calculations.dart';
 import '../settings/receipt_printer_service.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -132,9 +133,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         // Payment-method totals represent money actually received at checkout.
         // Any unpaid remainder is reported separately as a receivable and must
         // not be counted as cash/transfer/QRIS collected yet.
-        final received = transaction.paidAmount
-            .clamp(0, transaction.totalAmount)
-            .toInt();
+        final received = receivedPaymentAmount(
+          totalAmount: transaction.totalAmount,
+          paidAmount: transaction.paidAmount,
+        );
         paymentTotals[transaction.paymentMethod] =
             (paymentTotals[transaction.paymentMethod] ?? 0) + received;
       }
@@ -255,7 +257,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               _paymentLabel(t.paymentMethod),
               _rupiah.format(t.totalAmount),
               _rupiah.format(t.paidAmount),
-              _rupiah.format((t.totalAmount - t.paidAmount).clamp(0, t.totalAmount)),
+              _rupiah.format(outstandingReceivableAmount(totalAmount: t.totalAmount, paidAmount: t.paidAmount)),
               t.status == 'completed' ? 'Selesai' : 'Dibatalkan',
             ]).toList(),
           ),
@@ -308,7 +310,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           TextCellValue(_paymentLabel(t.paymentMethod)),
           IntCellValue(t.totalAmount),
           IntCellValue(t.paidAmount),
-          IntCellValue((t.totalAmount - t.paidAmount).clamp(0, t.totalAmount).toInt()),
+          IntCellValue(outstandingReceivableAmount(totalAmount: t.totalAmount, paidAmount: t.paidAmount)),
           TextCellValue(t.status),
         ]);
       }
@@ -432,8 +434,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final originalSubtotal = items.fold<int>(0, (sum, item) => sum + item.subtotal);
     final grossRefund = items.where((item) => quantities.containsKey(item.id))
         .fold<int>(0, (sum, item) => sum + item.unitPrice * quantities[item.id]!);
-    final allocatedDiscount = originalSubtotal == 0 ? 0 : (transaction.discountAmount * grossRefund / originalSubtotal).round();
-    final refundAmount = (grossRefund - allocatedDiscount).clamp(0, grossRefund).toInt();
+    final refundAmount = refundAfterDiscount(
+      originalSubtotal: originalSubtotal,
+      discountAmount: transaction.discountAmount,
+      returnedGross: grossRefund,
+    );
     await widget.db.transaction(() async {
       final returnId = await widget.db.into(widget.db.salesReturns).insert(SalesReturnsCompanion.insert(
         storeId: Value(widget.storeId), transactionId: transaction.id,
