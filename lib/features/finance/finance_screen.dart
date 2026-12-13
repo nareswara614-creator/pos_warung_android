@@ -453,7 +453,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 
   Future<void> _payReceivable(Receivable receivable) async {
-    final balance = receivable.originalAmount - receivable.paidAmount;
+    final balance = max(0, receivable.originalAmount - receivable.paidAmount);
     if (balance <= 0) return;
     final amount = TextEditingController(text: balance.toString());
     String paymentMethod = 'cash';
@@ -482,7 +482,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         final current = await (widget.db.select(widget.db.receivables)
               ..where((r) => r.id.equals(receivable.id)))
             .getSingleOrNull();
-        if (current == null || current.storeId != widget.storeId || value > current.originalAmount - current.paidAmount) {
+        if (current == null || current.storeId != widget.storeId || value > max(0, current.originalAmount - current.paidAmount)) {
           throw StateError('Sisa piutang sudah berubah. Muat ulang data sebelum menerima pembayaran.');
         }
         final paid = current.paidAmount + value;
@@ -524,7 +524,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   Widget build(BuildContext context) {
     final paidIn = _cash.where((m) => m.movementType == 'in').fold<int>(0, (s, m) => s + m.amount);
     final paidOut = _cash.where((m) => m.movementType == 'out').fold<int>(0, (s, m) => s + m.amount);
-    final receivableBalance = _receivables.fold<int>(0, (s, r) => s + r.originalAmount - r.paidAmount);
+    final receivableBalance = _receivables.fold<int>(0, (s, r) => s + max(0, r.originalAmount - r.paidAmount));
     final payableBalance = _purchases.fold<int>(0, (s, p) => s + p.totalAmount - p.paidAmount);
     final inventoryValue = _products.fold<int>(0, (sum, p) => sum + p.stock * p.costPrice);
     return RefreshIndicator(
@@ -568,7 +568,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           _section('Piutang pelanggan'),
           if (_receivables.isEmpty) const ListTile(title: Text('Belum ada piutang.'))
           else ..._receivables.map((r) {
-            final balance = r.originalAmount - r.paidAmount;
+            final balance = max(0, r.originalAmount - r.paidAmount);
             final customer = null;
             return Card(elevation: 0, child: ListTile(
               title: Text(_customerName(r.customerId) ?? r.invoiceCode),
