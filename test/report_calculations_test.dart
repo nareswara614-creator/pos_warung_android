@@ -105,6 +105,35 @@ void main() {
       ));
     });
 
+    test('preserves the exact final refund across one-unit partial returns', () {
+      for (var subtotal = 1; subtotal <= 30; subtotal++) {
+        for (var discount = 0; discount <= subtotal; discount++) {
+          var returnedGross = 0;
+          var refunded = 0;
+          while (returnedGross < subtotal) {
+            final nextRefund = incrementalRefundAfterDiscount(
+              originalSubtotal: subtotal,
+              discountAmount: discount,
+              previouslyReturnedGross: returnedGross,
+              currentReturnedGross: 1,
+              previouslyRefundedAmount: refunded,
+            );
+            returnedGross += 1;
+            refunded += nextRefund;
+          }
+          expect(
+            refunded,
+            refundAfterDiscount(
+              originalSubtotal: subtotal,
+              discountAmount: discount,
+              returnedGross: subtotal,
+            ),
+            reason: 'subtotal=$subtotal discount=$discount',
+          );
+        }
+      }
+    });
+
     test('does not refund more than the current returned goods value', () {
       expect(incrementalRefundAfterDiscount(
         originalSubtotal: 100000,
