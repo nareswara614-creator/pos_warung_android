@@ -498,8 +498,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final current = await (widget.db.select(widget.db.transactions)
               ..where((row) => row.id.equals(transaction.id)))
             .getSingleOrNull();
-        if (current == null || current.status != 'completed') {
-          throw StateError('Nota sudah dibatalkan atau tidak tersedia.');
+        if (current == null ||
+            current.storeId != widget.storeId ||
+            current.status != 'completed') {
+          throw StateError('Nota sudah dibatalkan, tidak tersedia, atau bukan milik toko ini.');
         }
         final currentItems = await (widget.db.select(widget.db.transactionItems)
               ..where((row) => row.transactionId.equals(transaction.id)))
@@ -566,9 +568,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
           final product = await (widget.db.select(widget.db.products)
                 ..where((row) => row.id.equals(item.productId)))
               .getSingleOrNull();
-          if (product == null) {
+          if (product == null || product.storeId != widget.storeId) {
             throw StateError(
-                'Barang ${item.productName} tidak ditemukan; retur dibatalkan agar stok dan catatan tetap konsisten.');
+                'Barang ${item.productName} tidak ditemukan di toko ini; retur dibatalkan agar stok dan catatan tetap konsisten.');
           }
           final nextStock = product.stock + qty;
           await widget.db.into(widget.db.salesReturnItems).insert(
