@@ -287,9 +287,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
     try {
       await widget.db.transaction(() async {
         final current = await (widget.db.select(widget.db.purchases)
-              ..where((p) => p.id.equals(purchase.id).and(p.storeId.equals(widget.storeId))))
+              ..where((p) => p.id.equals(purchase.id)))
             .getSingleOrNull();
-        if (current == null || value > current.totalAmount - current.paidAmount) {
+        if (current == null || current.storeId != widget.storeId || value > current.totalAmount - current.paidAmount) {
           throw StateError('Sisa utang pemasok sudah berubah. Muat ulang data sebelum membayar.');
         }
         await (widget.db.update(widget.db.purchases)..where((p) => p.id.equals(current.id))).write(
@@ -457,9 +457,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
     try {
       await widget.db.transaction(() async {
         final current = await (widget.db.select(widget.db.receivables)
-              ..where((r) => r.id.equals(receivable.id).and(r.storeId.equals(widget.storeId))))
+              ..where((r) => r.id.equals(receivable.id)))
             .getSingleOrNull();
-        if (current == null || value > current.originalAmount - current.paidAmount) {
+        if (current == null || current.storeId != widget.storeId || value > current.originalAmount - current.paidAmount) {
           throw StateError('Sisa piutang sudah berubah. Muat ulang data sebelum menerima pembayaran.');
         }
         final paid = current.paidAmount + value;
