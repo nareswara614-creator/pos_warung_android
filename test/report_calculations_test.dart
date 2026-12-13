@@ -36,6 +36,24 @@ void main() {
       ), 45000);
     });
 
+    test('rounds a half-unit discount allocation upward', () {
+      expect(refundAfterDiscount(
+        originalSubtotal: 100000,
+        discountAmount: 1,
+        returnedGross: 50000,
+      ), 49999);
+    });
+
+    test('does not over-allocate discount due to floating point precision', () {
+      const subtotal = 9007199254740993;
+      const returnedGross = 4503599627370496;
+      expect(refundAfterDiscount(
+        originalSubtotal: subtotal,
+        discountAmount: 1,
+        returnedGross: returnedGross,
+      ), returnedGross);
+    });
+
     test('supports full returns and caps invalid returned gross', () {
       expect(refundAfterDiscount(
         originalSubtotal: 100000,
@@ -49,7 +67,12 @@ void main() {
       ), 90000);
     });
 
-    test('handles zero subtotal safely', () {
+    test('clamps negative discount and handles zero subtotal safely', () {
+      expect(refundAfterDiscount(
+        originalSubtotal: 100000,
+        discountAmount: -10000,
+        returnedGross: 50000,
+      ), 50000);
       expect(refundAfterDiscount(
         originalSubtotal: 0,
         discountAmount: 10000,
