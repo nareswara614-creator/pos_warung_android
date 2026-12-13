@@ -226,6 +226,7 @@ class LanPosServer {
           'total': t.totalAmount,
           'paid': t.paidAmount,
           'change': t.changeAmount,
+          'receivable': (t.totalAmount - t.paidAmount).clamp(0, t.totalAmount),
           'paymentMethod': t.paymentMethod,
           'items': (grouped[t.id] ?? []).map((item) => {
             'name': item.productName,
