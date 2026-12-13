@@ -701,8 +701,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final currentTransaction = await (widget.db.select(widget.db.transactions)
               ..where((t) => t.id.equals(transaction.id)))
             .getSingleOrNull();
-        if (currentTransaction == null || currentTransaction.status != 'completed') {
-          throw StateError('Transaksi sudah dibatalkan atau sedang diproses.');
+        if (currentTransaction == null ||
+            currentTransaction.storeId != widget.storeId ||
+            currentTransaction.status != 'completed') {
+          throw StateError('Transaksi sudah dibatalkan, tidak tersedia, atau bukan milik toko ini.');
+        }
+        // Re-check inside the write transaction: a return may have been
+        // recorded while the cancellation confirmation dialog was open.
+        final returnsAtCancellation = await (widget.db.select(widget.db.salesReturns)
+              ..where((r) => r.transactionId.equals(transaction.id)))
+            .get();
+        if (returnsAtCancellation.isNotEmpty) {
+          throw StateError('Nota sudah memiliki retur dan tidak dapat dibatalkan penuh.');
         }
         await (widget.db.update(widget.db.transactions)
               ..where((t) => t.id.equals(transaction.id)))
