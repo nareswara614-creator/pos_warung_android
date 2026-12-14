@@ -111,6 +111,10 @@ void main() {
       final staged = await createDatabase('active.sqlite.restore');
       final active = File('${tempDirectory.path}/active.sqlite');
       final previous = File('${tempDirectory.path}/active.sqlite.pre-restore');
+      final wal = File('${active.path}-wal');
+      final shm = File('${active.path}-shm');
+      await wal.writeAsString('orphaned wal');
+      await shm.writeAsString('orphaned shm');
 
       await DatabaseRestoreRecovery.recover(
         databaseFile: active,
@@ -120,6 +124,8 @@ void main() {
 
       expect(await active.exists(), isTrue);
       expect(await staged.exists(), isFalse);
+      expect(await wal.exists(), isFalse);
+      expect(await shm.exists(), isFalse);
       expect(
         () => DatabaseBackupService.validateBackupDatabase(active),
         returnsNormally,
