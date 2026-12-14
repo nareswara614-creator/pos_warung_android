@@ -16,6 +16,16 @@ int outstandingReceivableAmount({
   return (totalAmount - paidAmount).clamp(0, totalAmount).toInt();
 }
 
+/// Returns the unpaid supplier balance, excluding cancelled purchases.
+int outstandingPayableAmount({
+  required int totalAmount,
+  required int paidAmount,
+  bool cancelled = false,
+}) {
+  if (cancelled || totalAmount <= 0) return 0;
+  return (totalAmount - paidAmount).clamp(0, totalAmount).toInt();
+}
+
 /// Calculates a proportional refund after allocating the original sale discount.
 ///
 /// BigInt keeps the allocation deterministic for large transaction values and
