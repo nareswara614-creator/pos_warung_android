@@ -925,6 +925,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   int _outstandingForTransaction(Transaction transaction) {
+    if (transaction.status != 'completed') return 0;
     return _receivableBalancesByTransaction[transaction.id] ??
         outstandingReceivableAmount(
           totalAmount: transaction.totalAmount,
