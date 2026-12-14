@@ -43,7 +43,7 @@ class DatabaseBackupService {
     final handle = await backupFile.open();
     final header = await handle.read(16);
     await handle.close();
-    if (utf8.decode(header, allowMalformed: true) != 'SQLite format 3\\u0000') {
+    if (utf8.decode(header, allowMalformed: true) != 'SQLite format 3\u0000') {
       throw StateError('File yang dipilih bukan database SQLite POS Warung.');
     }
 
@@ -78,7 +78,7 @@ class DatabaseBackupService {
 
       await temporaryFile.rename(databaseFile.path);
       if (await previousFile.exists()) await previousFile.delete();
-    } catch (error) {
+    } catch (_) {
       // Roll back the file replacement if installing the staged backup fails.
       if (!await databaseFile.exists() && await previousFile.exists()) {
         await previousFile.rename(databaseFile.path);
