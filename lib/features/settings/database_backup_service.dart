@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import '../../db/app_database.dart';
 
@@ -35,6 +36,51 @@ class DatabaseBackupService {
     return destination;
   }
 
+  static void validateBackupDatabase(File file) {
+    sqlite.Database? database;
+    try {
+      database = sqlite.sqlite3.open(file.path, mode: sqlite.OpenMode.readOnly);
+      final integrity = database.select('PRAGMA integrity_check');
+      if (integrity.length != 1 || integrity.first[0] != 'ok') {
+        throw StateError('Integritas database backup tidak lolos pemeriksaan.');
+      }
+
+      final versionRows = database.select('PRAGMA user_version');
+      final version = versionRows.isEmpty ? 0 : versionRows.first[0] as int;
+      if (version < 1 || version > 9) {
+        throw StateError('Versi database backup tidak didukung.');
+      }
+
+      final tables = database
+          .select("SELECT name FROM sqlite_master WHERE type = 'table'")
+          .map((row) => row['name'] as String)
+          .toSet();
+      const requiredColumns = <String, Set<String>>{
+        'products': {'id', 'name'},
+        'transactions': {'id', 'invoice_code'},
+        'transaction_items': {'id', 'transaction_id', 'product_id'},
+      };
+      for (final entry in requiredColumns.entries) {
+        if (!tables.contains(entry.key)) {
+          throw StateError('Backup bukan database POS Warung: tabel inti tidak ditemukan.');
+        }
+        final columns = database
+            .select('PRAGMA table_info("${entry.key}")')
+            .map((row) => row['name'] as String)
+            .toSet();
+        if (!columns.containsAll(entry.value)) {
+          throw StateError('Struktur tabel inti backup tidak sesuai.');
+        }
+      }
+    } on StateError {
+      rethrow;
+    } catch (_) {
+      throw StateError('Database backup rusak atau tidak dapat dibaca.');
+    } finally {
+      database?.dispose();
+    }
+  }
+
   static Future<void> restoreBackup(AppDatabase db, File backupFile) async {
     if (!await backupFile.exists() || await backupFile.length() < 16) {
       throw StateError('File backup tidak valid atau kosong.');
@@ -52,6 +98,8 @@ class DatabaseBackupService {
     final temporaryFile = File('${databaseFile.path}.restore');
     final previousFile = File('${databaseFile.path}.pre-restore');
 
+    validateBackupDatabase(backupFile);
+
     // Stage the selected backup before rotating local backups. This also keeps
     // the source safe when the user selected one of the oldest local backups.
     if (await temporaryFile.exists()) await temporaryFile.delete();
@@ -59,6 +107,12 @@ class DatabaseBackupService {
     if (await temporaryFile.length() != await backupFile.length()) {
       await temporaryFile.delete();
       throw StateError('Salinan backup tidak lengkap. Database aktif tidak diubah.');
+    }
+    try {
+      validateBackupDatabase(temporaryFile);
+    } catch (_) {
+      await temporaryFile.delete();
+      rethrow;
     }
 
     // Keep a fresh snapshot of the active database before closing its connection.
