@@ -140,5 +140,67 @@ void main() {
           .getSingle()).stockAfter,
       9,
     );
+    // The v9 request-id indexes must reject duplicate non-null IDs while
+    // continuing to allow multiple legacy rows whose request_id is NULL.
+    await migratedDb.into(migratedDb.suppliers).insert(
+      SuppliersCompanion.insert(name: 'Pemasok tanpa ID'),
+    );
+    await migratedDb.into(migratedDb.suppliers).insert(
+      SuppliersCompanion.insert(name: 'Pemasok tanpa ID kedua'),
+    );
+
+    await expectLater(
+      migratedDb.into(migratedDb.suppliers).insert(
+        SuppliersCompanion.insert(
+          name: 'Duplikat pemasok',
+          requestId: const Value('supplier-v9'),
+        ),
+      ),
+      throwsA(anything),
+    );
+    await expectLater(
+      migratedDb.into(migratedDb.expenses).insert(
+        ExpensesCompanion.insert(
+          category: 'Duplikat',
+          amount: 1,
+          requestId: const Value('expense-v9'),
+        ),
+      ),
+      throwsA(anything),
+    );
+    await expectLater(
+      migratedDb.into(migratedDb.customers).insert(
+        CustomersCompanion.insert(
+          name: 'Duplikat pelanggan',
+          requestId: const Value('customer-v9'),
+        ),
+      ),
+      throwsA(anything),
+    );
+    await expectLater(
+      migratedDb.into(migratedDb.receivables).insert(
+        ReceivablesCompanion.insert(
+          invoiceCode: 'DUPLIKAT',
+          originalAmount: 1,
+          requestId: const Value('receivable-v9'),
+        ),
+      ),
+      throwsA(anything),
+    );
+    await expectLater(
+      migratedDb.into(migratedDb.stockMovements).insert(
+        StockMovementsCompanion.insert(
+          productId: productId,
+          productName: 'Barang duplikat',
+          qtyDelta: 1,
+          stockBefore: 9,
+          stockAfter: 10,
+          reason: 'Duplikat',
+          requestId: const Value('stock-v9'),
+        ),
+      ),
+      throwsA(anything),
+    );
+
   });
 }
