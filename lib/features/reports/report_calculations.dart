@@ -42,7 +42,9 @@ int effectiveReceivableBalance({
   required int transactionTotalAmount,
   required int paidAmount,
   int? adjustedOriginalAmount,
+  bool cancelled = false,
 }) {
+  if (cancelled) return 0;
   final amount = adjustedOriginalAmount ?? transactionTotalAmount;
   if (amount <= 0) return 0;
   return (amount - paidAmount).clamp(0, amount).toInt();
