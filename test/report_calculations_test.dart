@@ -50,6 +50,14 @@ void main() {
         paidAmount: 25000,
       ), 75000);
     });
+
+    test('excludes cancelled receivables from outstanding balances', () {
+      expect(effectiveReceivableBalance(
+        transactionTotalAmount: 100000,
+        paidAmount: 20000,
+        cancelled: true,
+      ), 0);
+    });
   });
 
   group('allocateReturnRefund', () {
