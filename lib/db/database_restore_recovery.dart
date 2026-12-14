@@ -19,6 +19,15 @@ class DatabaseRestoreRecovery {
 
     if (await temporaryFile.exists()) {
       _validate(temporaryFile);
+
+      // A staged database may be installed only when there is no previous
+      // database to recover. Remove orphaned sidecar files so SQLite cannot
+      // associate a stale WAL/SHM pair with the staged database.
+      final walFile = File('${databaseFile.path}-wal');
+      final shmFile = File('${databaseFile.path}-shm');
+      if (await walFile.exists()) await walFile.delete();
+      if (await shmFile.exists()) await shmFile.delete();
+
       await temporaryFile.rename(databaseFile.path);
     }
   }
