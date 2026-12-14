@@ -43,31 +43,50 @@ class DatabaseBackupService {
     final handle = await backupFile.open();
     final header = await handle.read(16);
     await handle.close();
-    if (utf8.decode(header, allowMalformed: true) != 'SQLite format 3\u0000') {
+    if (utf8.decode(header, allowMalformed: true) != 'SQLite format 3\\u0000') {
       throw StateError('File yang dipilih bukan database SQLite POS Warung.');
     }
-
-    // Simpan kondisi database sekarang sebelum pemulihan.
-    await createBackup(db);
 
     final documents = await getApplicationDocumentsDirectory();
     final databaseFile = File(p.join(documents.path, _databaseName));
     final temporaryFile = File('${databaseFile.path}.restore');
+    final previousFile = File('${databaseFile.path}.pre-restore');
 
+    // Stage the selected backup before rotating local backups. This also keeps
+    // the source safe when the user selected one of the oldest local backups.
+    if (await temporaryFile.exists()) await temporaryFile.delete();
+    await backupFile.copy(temporaryFile.path);
+    if (await temporaryFile.length() != await backupFile.length()) {
+      await temporaryFile.delete();
+      throw StateError('Salinan backup tidak lengkap. Database aktif tidak diubah.');
+    }
+
+    // Keep a fresh snapshot of the active database before closing its connection.
+    await createBackup(db);
     await db.close();
+
     try {
+      if (await previousFile.exists()) await previousFile.delete();
+      if (await databaseFile.exists()) {
+        await databaseFile.rename(previousFile.path);
+      }
+
       final walFile = File('${databaseFile.path}-wal');
       final shmFile = File('${databaseFile.path}-shm');
       if (await walFile.exists()) await walFile.delete();
       if (await shmFile.exists()) await shmFile.delete();
-      if (await temporaryFile.exists()) await temporaryFile.delete();
 
-      await backupFile.copy(temporaryFile.path);
-      if (await databaseFile.exists()) await databaseFile.delete();
       await temporaryFile.rename(databaseFile.path);
+      if (await previousFile.exists()) await previousFile.delete();
     } catch (error) {
-      // Aplikasi harus dibuka ulang agar koneksi database dibuat kembali.
-      rethrow;
+      // Roll back the file replacement if installing the staged backup fails.
+      if (!await databaseFile.exists() && await previousFile.exists()) {
+        await previousFile.rename(databaseFile.path);
+      }
+      // The database connection has been closed; restart so a fresh connection
+      // is created against whichever database file was preserved.
+      SystemNavigator.pop();
+      exit(0);
     }
 
     SystemNavigator.pop();
