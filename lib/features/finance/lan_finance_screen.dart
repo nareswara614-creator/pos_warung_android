@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/settings/lan_pos_client.dart';
+import '../reports/report_calculations.dart';
 
 class LanFinanceScreen extends StatefulWidget {
   const LanFinanceScreen({super.key});
@@ -50,7 +51,12 @@ class _LanFinanceScreenState extends State<LanFinanceScreen> {
       _rows(key).fold<int>(0, (total, row) {
         final original = (row[totalField] as num?)?.toInt() ?? 0;
         final paid = (row[paidField] as num?)?.toInt() ?? 0;
-        return total + (original - paid).clamp(0, original).toInt();
+        return total + effectiveReceivableBalance(
+          transactionTotalAmount: original,
+          paidAmount: paid,
+          adjustedOriginalAmount: original,
+          cancelled: row['status'] == 'cancelled',
+        );
       });
 
   String _money(int value) {
