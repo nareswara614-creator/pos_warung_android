@@ -4,6 +4,8 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'database_restore_recovery.dart';
+
 export 'package:drift/drift.dart' show Value, OrderingTerm, Constant;
 
 part 'app_database.g.dart';
@@ -378,6 +380,11 @@ class AppDatabase extends _$AppDatabase {
     return LazyDatabase(() async {
       final dbFolder = await getApplicationDocumentsDirectory();
       final file = File(p.join(dbFolder.path, 'pos_warung_lite.sqlite'));
+      await DatabaseRestoreRecovery.recover(
+        databaseFile: file,
+        temporaryFile: File('${file.path}.restore'),
+        previousFile: File('${file.path}.pre-restore'),
+      );
       return NativeDatabase.createInBackground(file);
     });
   }
