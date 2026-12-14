@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
+import 'package:pos_warung_android/db/database_restore_recovery.dart';
 import 'package:pos_warung_android/features/settings/database_backup_service.dart';
 
 void main() {
@@ -86,4 +87,77 @@ void main() {
       );
     });
   });
+  group('DatabaseRestoreRecovery', () {
+    test('restores the previous database after an interrupted replacement', () async {
+      final previous = await createDatabase('active.sqlite.pre-restore');
+      final active = File('${tempDirectory.path}/active.sqlite');
+      final staged = File('${tempDirectory.path}/active.sqlite.restore');
+
+      await DatabaseRestoreRecovery.recover(
+        databaseFile: active,
+        temporaryFile: staged,
+        previousFile: previous,
+      );
+
+      expect(await active.exists(), isTrue);
+      expect(await previous.exists(), isFalse);
+      expect(
+        () => DatabaseBackupService.validateBackupDatabase(active),
+        returnsNormally,
+      );
+    });
+
+    test('installs a valid staged backup when no previous database exists', () async {
+      final staged = await createDatabase('active.sqlite.restore');
+      final active = File('${tempDirectory.path}/active.sqlite');
+      final previous = File('${tempDirectory.path}/active.sqlite.pre-restore');
+
+      await DatabaseRestoreRecovery.recover(
+        databaseFile: active,
+        temporaryFile: staged,
+        previousFile: previous,
+      );
+
+      expect(await active.exists(), isTrue);
+      expect(await staged.exists(), isFalse);
+      expect(
+        () => DatabaseBackupService.validateBackupDatabase(active),
+        returnsNormally,
+      );
+    });
+
+    test('prefers the previous database over a staged replacement', () async {
+      final previous = await createDatabase('active.sqlite.pre-restore');
+      final staged = await createDatabase('active.sqlite.restore');
+      final active = File('${tempDirectory.path}/active.sqlite');
+
+      await DatabaseRestoreRecovery.recover(
+        databaseFile: active,
+        temporaryFile: staged,
+        previousFile: previous,
+      );
+
+      expect(await active.exists(), isTrue);
+      expect(await staged.exists(), isTrue);
+      expect(await previous.exists(), isFalse);
+    });
+
+    test('does not install an invalid staged database', () async {
+      final staged = File('${tempDirectory.path}/active.sqlite.restore');
+      await staged.writeAsString('not a database');
+      final active = File('${tempDirectory.path}/active.sqlite');
+      final previous = File('${tempDirectory.path}/active.sqlite.pre-restore');
+
+      await expectLater(
+        DatabaseRestoreRecovery.recover(
+          databaseFile: active,
+          temporaryFile: staged,
+          previousFile: previous,
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(await active.exists(), isFalse);
+    });
+  });
+
 }
