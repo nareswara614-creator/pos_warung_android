@@ -131,7 +131,6 @@ class DatabaseBackupService {
       if (await shmFile.exists()) await shmFile.delete();
 
       await temporaryFile.rename(databaseFile.path);
-      if (await previousFile.exists()) await previousFile.delete();
     } catch (_) {
       // Roll back the file replacement if installing the staged backup fails.
       if (!await databaseFile.exists() && await previousFile.exists()) {
@@ -141,6 +140,14 @@ class DatabaseBackupService {
       // is created against whichever database file was preserved.
       SystemNavigator.pop();
       exit(0);
+    }
+
+    // Cleanup must not turn a successful restore into a reported replacement
+    // failure: the new database is already active at this point.
+    try {
+      if (await previousFile.exists()) await previousFile.delete();
+    } catch (_) {
+      // Keep the previous snapshot if storage cleanup is temporarily blocked.
     }
 
     SystemNavigator.pop();
