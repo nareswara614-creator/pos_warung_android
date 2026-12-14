@@ -27,6 +27,25 @@ void main() {
     });
   });
 
+  group('outstandingPayableAmount', () {
+    test('returns the unpaid supplier balance', () {
+      expect(outstandingPayableAmount(totalAmount: 100000, paidAmount: 40000), 60000);
+    });
+
+    test('excludes cancelled purchases from outstanding payables', () {
+      expect(outstandingPayableAmount(
+        totalAmount: 100000,
+        paidAmount: 20000,
+        cancelled: true,
+      ), 0);
+    });
+
+    test('clamps invalid paid amounts and non-positive totals', () {
+      expect(outstandingPayableAmount(totalAmount: 100000, paidAmount: 120000), 0);
+      expect(outstandingPayableAmount(totalAmount: 0, paidAmount: 0), 0);
+    });
+  });
+
   group('effectiveReceivableBalance', () {
     test('uses the reduced invoice amount after a return', () {
       expect(effectiveReceivableBalance(
