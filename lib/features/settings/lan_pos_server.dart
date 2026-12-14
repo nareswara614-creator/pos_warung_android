@@ -466,6 +466,9 @@ class LanPosServer {
         if (discount < 0 || discount > subtotal) throw StateError('Diskon tidak valid.');
         total = subtotal - discount;
         if (paid < 0) throw StateError('Nominal pembayaran tidak valid.');
+        if (paymentMethod != 'cash' && paid > total) {
+          throw StateError('Pembayaran non-tunai tidak boleh melebihi total transaksi.');
+        }
 
         invoice = 'INV-$requestId';
         final change = paid - total;
