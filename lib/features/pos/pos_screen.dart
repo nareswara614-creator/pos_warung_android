@@ -370,6 +370,9 @@ class _PosScreenState extends State<PosScreen> {
     final invoice = 'INV-$requestId';
     final items = _cart.values.toList();
     final total = _totalAmount - discount;
+    if (paymentMethod != 'cash' && paid > total) {
+      throw StateError('Pembayaran non-tunai tidak boleh melebihi total. Periksa nominal transfer/QRIS/kartu.');
+    }
 
     if (_remoteMode) {
       final result = await _lanClient.submitTransaction(
