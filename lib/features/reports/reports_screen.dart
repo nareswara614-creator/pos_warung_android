@@ -32,6 +32,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   bool _loading = true;
   bool _exporting = false;
   List<Transaction> _exportTransactions = [];
+  List<SalesReturn> _periodReturns = [];
   int _totalSales = 0;
   int _totalCost = 0;
   int _grossProfit = 0;
@@ -224,6 +225,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       setState(() {
         _transactions = displayRows;
         _exportTransactions = rows;
+        _periodReturns = periodReturns;
         _itemsByTransaction = groupedItems;
         _returnsByTransaction = returnsByTransaction;
         _returnItemsByReturn = returnItemsByReturn;
@@ -296,6 +298,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ..._supplierPaymentTotals.entries.map((e) => pw.Text('${_paymentLabel(e.key)}: ${_rupiah.format(e.value)}')), 
           if (_hasUnknownCost) pw.Text('Catatan: laba belum lengkap karena ada barang tanpa harga modal.'),
           pw.SizedBox(height: 14),
+          pw.Text('RINCIAN RETUR PADA PERIODE', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          if (_periodReturns.isEmpty)
+            pw.Text('Tidak ada retur pada periode ini.')
+          else
+            pw.TableHelper.fromTextArray(
+              headers: ['Nota asal', 'Tanggal retur', 'Barang / jumlah', 'Alasan', 'Refund'],
+              data: _periodReturns.map((r) {
+                final source = _transactions.where((t) => t.id == r.transactionId);
+                final invoice = source.isEmpty ? 'Nota #${r.transactionId}' : source.first.invoiceCode;
+                final returnedItems = (_returnItemsByReturn[r.id] ?? [])
+                    .map((item) => '${item.productName} x${item.qty}')
+                    .join(', ');
+                return [invoice, _dateFmt.format(r.createdAt), returnedItems,
+                    r.reason, _rupiah.format(r.refundAmount)];
+              }).toList(),
+            ),
+          pw.SizedBox(height: 14),
           pw.TableHelper.fromTextArray(
             headers: ['Nota', 'Tanggal', 'Metode', 'Total', 'Dibayar', 'Piutang', 'Status'],
             data: _exportTransactions.map((t) => [
@@ -348,6 +367,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
       sheet.appendRow([TextCellValue('Pembayaran pemasok berdasarkan metode')]);
       for (final e in _supplierPaymentTotals.entries) { sheet.appendRow([TextCellValue(_paymentLabel(e.key)), IntCellValue(e.value)]); }
       if (_hasUnknownCost) sheet.appendRow([TextCellValue('Catatan'), TextCellValue('Laba belum lengkap karena ada barang tanpa harga modal.')]);
+      sheet.appendRow([]);
+      sheet.appendRow([TextCellValue('RINCIAN RETUR PADA PERIODE')]);
+      sheet.appendRow(['Nota asal', 'Tanggal retur', 'Barang', 'Jumlah', 'Alasan', 'Refund']
+          .map((v) => TextCellValue(v)).toList());
+      for (final r in _periodReturns) {
+        final source = _transactions.where((t) => t.id == r.transactionId);
+        final invoice = source.isEmpty ? 'Nota #${r.transactionId}' : source.first.invoiceCode;
+        final items = _returnItemsByReturn[r.id] ?? [];
+        if (items.isEmpty) {
+          sheet.appendRow([TextCellValue(invoice), TextCellValue(_dateFmt.format(r.createdAt)),
+            TextCellValue('-'), IntCellValue(0), TextCellValue(r.reason), IntCellValue(r.refundAmount)]);
+        } else {
+          for (var i = 0; i < items.length; i++) {
+            final item = items[i];
+            sheet.appendRow([TextCellValue(invoice), TextCellValue(_dateFmt.format(r.createdAt)),
+              TextCellValue(item.productName), IntCellValue(item.qty),
+              TextCellValue(i == 0 ? r.reason : ''), IntCellValue(i == 0 ? r.refundAmount : 0)]);
+          }
+        }
+      }
       sheet.appendRow([]);
       sheet.appendRow(['Nota', 'Tanggal', 'Metode pembayaran', 'Total', 'Dibayar', 'Piutang', 'Status'].map((v) => TextCellValue(v)).toList());
       for (final t in _exportTransactions) {
