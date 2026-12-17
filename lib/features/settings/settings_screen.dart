@@ -5,7 +5,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../db/app_database.dart';
 import 'database_backup_service.dart';
@@ -73,15 +72,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  Future<void> _createAndShareBackup() async {
+  Future<void> _createBackup() async {
     setState(() => _working = true);
     try {
       final file = await DatabaseBackupService.createBackup(widget.db);
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: 'Cadangan database POS Warung',
-      );
       await _loadStorage();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Backup tersimpan lokal: ${p.basename(file.path)}')),
+        );
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -94,14 +94,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _restoreBackup() async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['sqlite', 'db'],
-      withData: false,
+    final documents = await getApplicationDocumentsDirectory();
+    final backupDirectory = Directory(p.join(documents.path, 'backups'));
+    final backups = <File>[];
+    if (await backupDirectory.exists()) {
+      await for (final entity in backupDirectory.list(followLinks: false)) {
+        if (entity is File && entity.path.endsWith('.sqlite')) backups.add(entity);
+      }
+    }
+    backups.sort((a, b) => b.path.compareTo(a.path));
+    if (!mounted) return;
+    if (backups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Belum ada backup lokal. Buat backup terlebih dahulu.')),
+      );
+      return;
+    }
+    final file = await showDialog<File>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pilih backup lokal'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: backups.map((backup) => ListTile(
+              leading: const Icon(Icons.backup_outlined),
+              title: Text(p.basename(backup.path)),
+              subtitle: FutureBuilder<int>(
+                future: backup.length(),
+                builder: (context, snapshot) => Text(
+                  snapshot.hasData ? _size(snapshot.data!) : 'Memeriksa ukuran...',
+                ),
+              ),
+              onTap: () => Navigator.pop(ctx, backup),
+            )).toList(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+        ],
+      ),
     );
-    if (picked == null || picked.files.single.path == null || !mounted) return;
-
-    final file = File(picked.files.single.path!);
+    if (file == null || !mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -384,9 +419,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (!widget.lanClientMode) ...[
             const SizedBox(height: 12),
             FilledButton.icon(
-              onPressed: _working ? null : _createAndShareBackup,
-              icon: const Icon(Icons.cloud_upload_outlined),
-              label: const Text('Backup / Simpan ke Google Drive'),
+              onPressed: _working ? null : _createBackup,
+              icon: const Icon(Icons.backup_outlined),
+              label: const Text('Buat Backup Lokal'),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
@@ -401,7 +436,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             const SizedBox(height: 12),
             Text(
-              'Backup dibuat dari database aktif. Saat tombol backup ditekan, pilih Google Drive pada menu berbagi Android untuk menyimpan salinannya.',
+              'Backup disimpan di penyimpanan internal aplikasi. Gunakan Pulihkan dari Backup Lokal untuk menguji pemulihan tanpa membagikan file ke aplikasi lain.',
               style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
             ),
           ],
