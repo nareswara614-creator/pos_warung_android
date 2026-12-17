@@ -92,6 +92,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _manageOldBackups() async {
+    final documents = await getApplicationDocumentsDirectory();
+    final directory = Directory(p.join(documents.path, 'backups'));
+    final backups = <File>[];
+    if (await directory.exists()) {
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is File && entity.path.endsWith('.sqlite')) backups.add(entity);
+      }
+    }
+    backups.sort((a, b) => b.path.compareTo(a.path));
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) {
+          return AlertDialog(
+            title: const Text('Kelola backup lokal'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: backups.length <= 1
+                  ? const Text('Belum ada backup lama yang bisa dihapus. Backup terbaru akan dipertahankan sebagai cadangan.')
+                  : ListView(
+                      shrinkWrap: true,
+                      children: [
+                        const Text('Backup terbaru dilindungi dan tidak dapat dihapus dari menu ini.'),
+                        const SizedBox(height: 8),
+                        ...backups.asMap().entries.map((entry) {
+                          final index = entry.key;
+                          final backup = entry.value;
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(p.basename(backup.path)),
+                            subtitle: FutureBuilder<int>(
+                              future: backup.length(),
+                              builder: (context, snapshot) => Text(
+                                snapshot.hasData ? _size(snapshot.data!) : 'Memeriksa ukuran...',
+                              ),
+                            ),
+                            trailing: index == 0
+                                ? const Icon(Icons.lock_outline, color: Colors.grey)
+                                : IconButton(
+                                    tooltip: 'Hapus backup lama',
+                                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                    onPressed: () async {
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (confirmContext) => AlertDialog(
+                                          title: const Text('Hapus backup ini?'),
+                                          content: Text('File ${p.basename(backup.path)} akan dihapus permanen.'),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.pop(confirmContext, false),
+                                              child: const Text('Batal'),
+                                            ),
+                                            FilledButton(
+                                              onPressed: () => Navigator.pop(confirmContext, true),
+                                              child: const Text('Hapus'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirmed != true) return;
+                                      try {
+                                        await backup.delete();
+                                        backups.removeAt(index);
+                                        refreshDialog(() {});
+                                        await _loadStorage();
+                                      } catch (error) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(this.context).showSnackBar(
+                                            SnackBar(content: Text('Gagal menghapus backup: $error')),
+                                          );
+                                        }
+                                      }
+                                    },
+                                  ),
+                          );
+                        }),
+                      ],
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Tutup'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _restoreBackup() async {
     final documents = await getApplicationDocumentsDirectory();
     final backupDirectory = Directory(p.join(documents.path, 'backups'));
@@ -421,6 +515,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: _working ? null : _createBackup,
               icon: const Icon(Icons.backup_outlined),
               label: const Text('Buat Backup Lokal'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _working ? null : _manageOldBackups,
+              icon: const Icon(Icons.delete_sweep_outlined),
+              label: const Text('Kelola / Hapus Backup Lama'),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
