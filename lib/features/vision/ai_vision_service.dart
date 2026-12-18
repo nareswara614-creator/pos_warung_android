@@ -9,8 +9,12 @@ class AiVisionService {
   const AiVisionService({this.db});
 
   /// Mencocokkan foto barang dengan barang tersimpan menggunakan perbandingan histogram warna lokal (offline).
-  Future<Product?> matchProductByPhoto(String photoPath, {String storeId = 'store_01'}) async {
-    if (db == null || photoPath.isEmpty) return null;
+  Future<Product?> matchProductByPhoto(
+    String photoPath, {
+    String storeId = 'store_01',
+    List<Product>? candidates,
+  }) async {
+    if ((db == null && candidates == null) || photoPath.isEmpty) return null;
 
     try {
       final queryFile = File(photoPath);
@@ -19,14 +23,14 @@ class AiVisionService {
       if (queryImg == null) return null;
 
       final queryHist = _computeColorHistogram(queryImg);
-      final candidates = await (db!.select(db!.products)
+      final products = candidates ?? await (db!.select(db!.products)
             ..where((p) => p.storeId.equals(storeId) & p.photoPath.isNotNull()))
           .get();
 
       Product? bestProduct;
       double bestScore = 0.0;
 
-      for (final item in candidates) {
+      for (final item in products) {
         final path = item.photoPath;
         if (path == null || path.isEmpty) continue;
         final candidateFile = File(path);
