@@ -35,7 +35,34 @@ void main() {
       productId: productId, productName: 'Air Mineral', qtyDelta: 1, stockBefore: 4,
       stockAfter: 5, reason: 'Tes', requestId: const Value('stock-test'),
     ));
-    await db.into(db.storeProfiles).insert(StoreProfilesCompanion.insert(storeId: 'store_01'));
+    await db.into(db.storeProfiles).insert(StoreProfilesCompanion.insert(
+      storeId: 'store_01',
+      storeName: const Value('Warung POS'),
+    ));
+    // A remote cashier may already have a local profile for this store ID.
+    // Update by the unique store_id instead of using the default primary-key
+    // conflict target, which would violate store_profiles.store_id.
+    await db.transaction(() async {
+      final existingProfile = await (db.select(db.storeProfiles)
+            ..where((row) => row.storeId.equals('store_01')))
+          .getSingleOrNull();
+      if (existingProfile == null) {
+        await db.into(db.storeProfiles).insert(StoreProfilesCompanion.insert(
+          storeId: 'store_01',
+          storeName: const Value('Warung POS Remote'),
+        ));
+      } else {
+        await (db.update(db.storeProfiles)
+              ..where((row) => row.id.equals(existingProfile.id)))
+            .write(const StoreProfilesCompanion(
+          storeName: Value('Warung POS Remote'),
+        ));
+      }
+    });
+    final savedProfile = await db.select(db.storeProfiles).getSingle();
+    expect(savedProfile.storeId, 'store_01');
+    expect(savedProfile.storeName, 'Warung POS Remote');
+    expect(await db.select(db.storeProfiles).get(), hasLength(1));
     await db.into(db.printerSettings).insert(PrinterSettingsCompanion.insert(deviceId: 'main'));
     final transactionId = await db.into(db.transactions).insert(
       TransactionsCompanion.insert(invoiceCode: 'INV-TEST'),
