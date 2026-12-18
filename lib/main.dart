@@ -232,24 +232,34 @@ class _HomeShellState extends State<HomeShell> {
         index: _selectedIndex,
         children: screens,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex.clamp(0, screens.length - 1),
-        onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
-        destinations: widget.lanClientMode
-            ? const [
-                NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
-                NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
-                NavigationDestination(icon: Icon(Icons.account_balance_outlined), label: 'Keuangan'),
-                NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
-              ]
-            : const [
-                NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
-                NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
-                NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Barang'),
-                NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
-                NavigationDestination(icon: Icon(Icons.account_balance), label: 'Keuangan'),
-                NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Pengaturan'),
-              ],
+      bottomNavigationBar: NavigationBarTheme(
+        data: const NavigationBarThemeData(
+          height: 68,
+          labelTextStyle: WidgetStatePropertyAll(
+            TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+          ),
+          iconTheme: WidgetStatePropertyAll(IconThemeData(size: 22)),
+        ),
+        child: NavigationBar(
+          labelBehavior: NavigationBarLabelBehavior.alwaysShow,
+          selectedIndex: _selectedIndex.clamp(0, screens.length - 1),
+          onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+          destinations: widget.lanClientMode
+              ? const [
+                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                  NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
+                  NavigationDestination(icon: Icon(Icons.account_balance_outlined), label: 'Dana'),
+                  NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Setelan'),
+                ]
+              : const [
+                  NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Beranda'),
+                  NavigationDestination(icon: Icon(Icons.point_of_sale), label: 'Kasir'),
+                  NavigationDestination(icon: Icon(Icons.inventory_2), label: 'Barang'),
+                  NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Riwayat'),
+                  NavigationDestination(icon: Icon(Icons.account_balance), label: 'Dana'),
+                  NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Setelan'),
+                ],
+        ),
       ),
     );
   }
