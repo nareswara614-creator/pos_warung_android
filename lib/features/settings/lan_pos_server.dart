@@ -77,7 +77,7 @@ class LanPosServer {
     final addresses = <String>{};
     for (final interface in interfaces) {
       for (final address in interface.addresses) {
-        if (!address.isLoopback && address.type == InternetAddressType.IPv4 && _isPrivateIpv4(address.address)) {
+        if (!address.isLoopback && address.type == InternetAddressType.IPv4 && isAllowedLanIpv4(address.address)) {
           addresses.add(address.address);
         }
       }
@@ -85,15 +85,21 @@ class LanPosServer {
     return addresses.toList()..sort();
   }
 
-  bool _isPrivateIpv4(String value) {
+  /// Returns true only for RFC 1918 private IPv4 addresses.
+  ///
+  /// Link-local (169.254.0.0/16), loopback, shared, documentation,
+  /// multicast, reserved and public ranges are intentionally excluded.
+  static bool isAllowedLanIpv4(String value) {
     final parts = value.split('.').map((part) => int.tryParse(part)).toList();
-    if (parts.length != 4 || parts.any((part) => part == null)) return false;
+    if (parts.length != 4 ||
+        parts.any((part) => part == null || part < 0 || part > 255)) {
+      return false;
+    }
     final a = parts[0]!;
     final b = parts[1]!;
     return a == 10 ||
         (a == 172 && b >= 16 && b <= 31) ||
-        (a == 192 && b == 168) ||
-        (a == 169 && b == 254);
+        (a == 192 && b == 168);
   }
 
   Future<void> _handleRequest(HttpRequest request) async {
