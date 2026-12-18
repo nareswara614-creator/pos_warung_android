@@ -13,18 +13,35 @@ void main() {
         'http://10.0.0.2:8765',
       );
       expect(
+        LanPosClient.normalizeServerUrl('http://172.16.0.1:8765'),
+        'http://172.16.0.1:8765',
+      );
+      expect(
         LanPosClient.normalizeServerUrl('http://172.20.0.5:8765'),
         'http://172.20.0.5:8765',
       );
+      expect(
+        LanPosClient.normalizeServerUrl('http://172.31.255.254:8765'),
+        'http://172.31.255.254:8765',
+      );
     });
 
-    test('rejects public IPs and hostnames before credentials can be sent', () {
+    test('rejects public, loopback, link-local and non-private IPv4 ranges', () {
       for (final value in [
         'http://8.8.8.8:8765',
         'http://example.com:8765',
         'http://localhost:8765',
         'http://127.0.0.1:8765',
         'http://[::1]:8765',
+        'http://169.254.1.2:8765',
+        'http://100.64.0.1:8765',
+        'http://172.15.255.255:8765',
+        'http://172.32.0.1:8765',
+        'http://192.0.2.1:8765',
+        'http://198.18.0.1:8765',
+        'http://224.0.0.1:8765',
+        'http://255.255.255.255:8765',
+        'http://0.0.0.0:8765',
       ]) {
         expect(
           () => LanPosClient.normalizeServerUrl(value),
