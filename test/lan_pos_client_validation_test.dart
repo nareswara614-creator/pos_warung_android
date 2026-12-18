@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_warung_android/features/settings/lan_pos_client.dart';
+import 'package:pos_warung_android/features/settings/lan_pos_server.dart';
 
 void main() {
   group('LanPosClient.normalizeServerUrl', () {
@@ -69,4 +70,39 @@ void main() {
       }
     });
   });
+  group('LanPosServer.isAllowedLanIpv4', () {
+    test('accepts only RFC1918 private IPv4 ranges', () {
+      for (final value in [
+        '10.0.0.1',
+        '10.255.255.254',
+        '172.16.0.1',
+        '172.31.255.254',
+        '192.168.1.1',
+      ]) {
+        expect(LanPosServer.isAllowedLanIpv4(value), isTrue, reason: value);
+      }
+    });
+
+    test('rejects link-local, loopback, shared, public and reserved ranges', () {
+      for (final value in [
+        '169.254.1.2',
+        '127.0.0.1',
+        '100.64.0.1',
+        '172.15.255.255',
+        '172.32.0.1',
+        '192.0.2.1',
+        '198.18.0.1',
+        '8.8.8.8',
+        '224.0.0.1',
+        '255.255.255.255',
+        '0.0.0.0',
+        '256.1.1.1',
+        '192.168.1',
+        'not-an-ip',
+      ]) {
+        expect(LanPosServer.isAllowedLanIpv4(value), isFalse, reason: value);
+      }
+    });
+  });
+
 }
