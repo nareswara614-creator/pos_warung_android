@@ -241,7 +241,7 @@ class _HomeShellState extends State<HomeShell> {
           iconTheme: WidgetStatePropertyAll(IconThemeData(size: 22)),
         ),
         child: NavigationBar(
-          labelBehavior: NavigationBarLabelBehavior.alwaysShow,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           selectedIndex: _selectedIndex.clamp(0, screens.length - 1),
           onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
           destinations: widget.lanClientMode
