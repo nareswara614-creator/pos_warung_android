@@ -65,12 +65,30 @@ class _PosScreenState extends State<PosScreen> {
       try {
         final list = await _lanClient.fetchProducts();
         final profile = await _lanClient.fetchStoreProfile();
-        await widget.db.into(widget.db.storeProfiles).insertOnConflictUpdate(StoreProfilesCompanion.insert(
-          storeId: widget.storeId,
+        final profileValues = StoreProfilesCompanion(
           storeName: Value((profile['storeName'] ?? 'Warung POS').toString()),
           address: Value(profile['address']?.toString()),
           phone: Value(profile['phone']?.toString()),
-        ));
+        );
+        await widget.db.transaction(() async {
+          final existingProfile = await (widget.db.select(widget.db.storeProfiles)
+                ..where((row) => row.storeId.equals(widget.storeId)))
+              .getSingleOrNull();
+          if (existingProfile == null) {
+            await widget.db.into(widget.db.storeProfiles).insert(
+              StoreProfilesCompanion.insert(
+                storeId: widget.storeId,
+                storeName: Value((profile['storeName'] ?? 'Warung POS').toString()),
+                address: Value(profile['address']?.toString()),
+                phone: Value(profile['phone']?.toString()),
+              ),
+            );
+          } else {
+            await (widget.db.update(widget.db.storeProfiles)
+                  ..where((row) => row.id.equals(existingProfile.id)))
+                .write(profileValues);
+          }
+        });
         if (mounted) setState(() => _products = list);
       } catch (error) {
         if (mounted) {
