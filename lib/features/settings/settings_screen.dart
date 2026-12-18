@@ -112,12 +112,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Kelola backup lokal'),
             content: SizedBox(
               width: double.maxFinite,
-              child: backups.length <= 1
-                  ? const Text('Belum ada backup lama yang bisa dihapus. Backup terbaru akan dipertahankan sebagai cadangan.')
+              child: backups.isEmpty
+                  ? const Text('Belum ada backup lokal. Buat backup terlebih dahulu.')
                   : ListView(
                       shrinkWrap: true,
                       children: [
-                        const Text('Backup terbaru dilindungi dan tidak dapat dihapus dari menu ini.'),
+                        Text(
+                          backups.length == 1
+                              ? 'Tersisa 1 backup lokal. Backup terbaru dipertahankan sebagai cadangan dan tidak dapat dihapus.'
+                              : 'Tersimpan ${backups.length} backup lokal. Backup terbaru dilindungi dan tidak dapat dihapus.',
+                        ),
                         const SizedBox(height: 8),
                         ...backups.asMap().entries.map((entry) {
                           final index = entry.key;
