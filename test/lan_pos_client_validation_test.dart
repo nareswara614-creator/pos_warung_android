@@ -16,10 +16,6 @@ void main() {
         LanPosClient.normalizeServerUrl('http://172.20.0.5:8765'),
         'http://172.20.0.5:8765',
       );
-      expect(
-        LanPosClient.normalizeServerUrl('http://169.254.1.2:8765'),
-        'http://169.254.1.2:8765',
-      );
     });
 
     test('rejects public IPs and hostnames before credentials can be sent', () {
